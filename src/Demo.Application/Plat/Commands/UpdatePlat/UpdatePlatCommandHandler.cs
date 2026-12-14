@@ -1,10 +1,10 @@
-using Demo.Domain.interface;
+using Demo.Domain.Interface;
 
 using MediatR;
 
 namespace Demo.Application.Plat.Commands.UpdatePlat;
 
-public class UpdatePlatCommandHandler : IRequestHandler<UpdatePlatCommand , PlatDto>
+public class UpdatePlatCommandHandler : IRequestHandler<UpdatePlatCommand , PlatDto?>
 {
     private readonly IPlatRepository _repository;
 
@@ -13,7 +13,7 @@ public class UpdatePlatCommandHandler : IRequestHandler<UpdatePlatCommand , Plat
         _repository = repo ; 
     }
 
-    public async Task<PlatDto> Handle(UpdateIngredientCommand request , cancellationToken ct )
+    public async Task<PlatDto?> Handle(UpdatePlatCommand request, CancellationToken ct)
     {
         var plat = await _repository.GetByIdAsync(request.Id , ct );
         if(plat is null)

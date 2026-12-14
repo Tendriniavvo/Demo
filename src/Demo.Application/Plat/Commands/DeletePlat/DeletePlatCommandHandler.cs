@@ -15,7 +15,7 @@ public class DeletePlatCommandHandler : IRequestHandler<DeletePlatCommand, bool>
     }
 
 
-    public async task<bool> Handle(DeletePlatCommand request , cancellationToken ct)
+    public async Task<bool> Handle(DeletePlatCommand request, CancellationToken ct)
     {
         var plat = await _repository.GetByIdAsync(request.Id,ct);
         if(plat is null)

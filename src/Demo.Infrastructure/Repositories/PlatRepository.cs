@@ -15,32 +15,32 @@ public class PlatRepository : IPlatRepository
         _context = db ;
     }
 
-    public async Task<Plat?> GetByIdAsync(Guid id , cancellationToken ct )
+    public async Task<Plat?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Plats.FirstOrDefaultAsync(i => i.Id == id, ct);
     }
 
-    public async Task<IReadOnlyList<Plat>> GetAllAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<Plat>> GetAllAsync(CancellationToken ct = default)
     {
         return await _context.Plats
             .AsNoTracking()
             .ToListAsync(ct);
     }
 
-    public async Task AddAsync(Plat plat , cancellationToken ct )
+    public async Task AddAsync(Plat plat, CancellationToken ct = default)
     {
         await _context.Plats.AddAsync(plat , ct);
         await _context.SaveChangesAsync(ct);
 
     }
 
-    public async Task UpdateAsync (Plat plat , cancellationToken ct )
+    public async Task UpdateAsync(Plat plat, CancellationToken ct = default)
     {
-        _context.Plats.Update(plat, ct);
+        _context.Plats.Update(plat);
         await _context.SaveChangesAsync(ct);
     }
 
-    public async DeleteAsync(Plat plat , cancellationToken ct )
+    public async Task DeleteAsync(Plat plat, CancellationToken ct = default)
     {
         _context.Plats.Remove(plat);
         await _context.SaveChangesAsync(ct);

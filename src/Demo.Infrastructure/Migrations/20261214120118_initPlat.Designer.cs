@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Demo.Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261214024624_NomDeLaMigration")]
-    partial class NomDeLaMigration
+    [Migration("20261214120118_initPlat")]
+    partial class initPlat
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -51,6 +51,34 @@ namespace Demo.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("ingredient", (string)null);
+                });
+
+            modelBuilder.Entity("Demo.Domain.Entity.Plat", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Info")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("info");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("nom");
+
+                    b.Property<double>("Prix")
+                        .HasColumnType("double precision")
+                        .HasColumnName("prix");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("plat", (string)null);
                 });
 #pragma warning restore 612, 618
         }

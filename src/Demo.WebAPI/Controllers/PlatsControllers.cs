@@ -1,0 +1,60 @@
+using Demo.Application.Plat;
+using Demo.Application.Plat.Commands.CreatePlat;
+using Demo.Application.Plat.Commands.DeletePlat;
+using Demo.Application.Plat.Commands.UpdatePlat;
+using Demo.Application.Plat.Queries.GerAllPlats;
+using Demo.Application.Plat.Queries.GetPlatById;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Demo.WebAPI.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class PlatsController : ControllerBase
+{
+    private readonly ISender _sender;
+
+    public PlatsController(ISender send)
+    {
+        _sender = send;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<PlatDto>>> GetAll(CancellationToken ct)
+    {
+        var result = await _sender.Send(new GetAllPlatQuery(), ct);
+        return Ok(result);
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<PlatDto>> GetById(Guid id, CancellationToken ct)
+    {
+        var result = await _sender.Send(new GetPlatByIdQuery(id), ct);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<PlatDto>> Create([FromBody] CreatePlatCommand plat, CancellationToken ct)
+    {
+        var created = await _sender.Send(plat, ct);
+        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<PlatDto>> Update(Guid id, [FromBody] UpdatePlatRequest request, CancellationToken ct)
+    {
+        var updated = await _sender.Send(new UpdatePlatCommand(id, request.Nom, request.Prix, request.Info), ct);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        var deleted = await _sender.Send(new DeletePlatCommand(id), ct);
+        return deleted ? NoContent() : NotFound();
+    }
+
+}
+
+public record UpdatePlatRequest(string Nom, double Prix, string Info);

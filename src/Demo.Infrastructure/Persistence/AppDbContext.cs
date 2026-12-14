@@ -60,6 +60,6 @@ public class AppDbContext : DbContext
             entity.Property(i => i.Info)
                 .HasColumnName("info")
                 .HasMaxLength(255);
-        })
+        });;
     }
 }
