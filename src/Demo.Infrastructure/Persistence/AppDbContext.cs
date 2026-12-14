@@ -10,6 +10,7 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<Ingredient> Ingredients => Set<Ingredient>();
+    public DbSet<Plat> Plats => Set<Plat>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,5 +38,28 @@ public class AppDbContext : DbContext
                 .HasMaxLength(50)
                 .IsRequired();
         });
+
+
+        modelBuilder.Entity<Plat>(entity => 
+        {
+            entity.ToTable("plat");
+            entity.HasKey(i => i.Id);
+
+            entity.Property(i => i.Id)
+                .HasColumnName("id");
+
+            entity.Property(i => i.Nom)
+                .HasColumnName("nom")
+                .HasMaxLength(255)
+                .IsRequired();
+
+            entity.Property(i => i.Prix)
+                .HasColumnName("prix")
+                .IsRequired();
+
+            entity.Property(i => i.Info)
+                .HasColumnName("info")
+                .HasMaxLength(255);
+        })
     }
 }
