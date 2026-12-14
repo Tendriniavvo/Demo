@@ -1,4 +1,4 @@
-using Demo.Domain.Core;
+using Demo.Domain.Entity;
 
 namespace Demo.Domain.Interface;
 
@@ -8,10 +8,9 @@ public interface IPlatRepository
 
     Task<IReadOnlyList<Plat>> GetAllAsync(CancellationToken ct = default);
 
-    Task AddAsync(Plat plat , CancellationToken ct = default);
+    Task AddAsync(Plat plat, CancellationToken ct = default);
 
-    Task UpdateAsync(Plat palt , CancellationToken ct = default);
+    Task UpdateAsync(Plat plat, CancellationToken ct = default);
 
-    Task DeleteAsync(Plat plat , CancellationToken ct = default);x
-    
+    Task DeleteAsync(Plat plat, CancellationToken ct = default);
 }

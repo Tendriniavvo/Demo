@@ -1,9 +1,10 @@
-using Demo.Domain.Model;
+using Demo.Domain.Entity;
+
 namespace Demo.Domain.Interface;
 
-public interface IRecetteRepository 
+public interface IRecetteRepository
 {
-    Task<Recettte?> GetByIdAsync(Guid id , CancellationToken ct = default);
+    Task<Recette?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
     Task<IReadOnlyList<Recette>> GetAllAsync(CancellationToken ct = default);
 

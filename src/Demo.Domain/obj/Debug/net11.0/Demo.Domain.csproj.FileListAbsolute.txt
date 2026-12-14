@@ -1,0 +1,13 @@
+D:\ITU\AllForOne\Demo\src\Demo.Domain\bin\Debug\net11.0\Demo.Domain.deps.json
+D:\ITU\AllForOne\Demo\src\Demo.Domain\bin\Debug\net11.0\Demo.Domain.dll
+D:\ITU\AllForOne\Demo\src\Demo.Domain\bin\Debug\net11.0\Demo.Domain.pdb
+D:\ITU\AllForOne\Demo\src\Demo.Domain\obj\Debug\net11.0\Demo.Domain.GeneratedMSBuildEditorConfig.editorconfig
+D:\ITU\AllForOne\Demo\src\Demo.Domain\obj\Debug\net11.0\Demo.Domain.AssemblyInfoInputs.cache
+D:\ITU\AllForOne\Demo\src\Demo.Domain\obj\Debug\net11.0\Demo.Domain.AssemblyInfo.cs
+D:\ITU\AllForOne\Demo\src\Demo.Domain\obj\Debug\net11.0\Demo.Domain.csproj.CoreCompileInputs.cache
+D:\ITU\AllForOne\Demo\src\Demo.Domain\obj\Debug\net11.0\Demo.Domain.sourcelink.json
+D:\ITU\AllForOne\Demo\src\Demo.Domain\obj\Debug\net11.0\Demo.Domain.dll
+D:\ITU\AllForOne\Demo\src\Demo.Domain\obj\Debug\net11.0\refint\Demo.Domain.dll
+D:\ITU\AllForOne\Demo\src\Demo.Domain\obj\Debug\net11.0\Demo.Domain.pdb
+D:\ITU\AllForOne\Demo\src\Demo.Domain\obj\Debug\net11.0\ref\Demo.Domain.dll
+D:\ITU\AllForOne\Demo\src\Demo.Domain\obj\Debug\net11.0\Demo.Dom.6F3C5142.Up2Date

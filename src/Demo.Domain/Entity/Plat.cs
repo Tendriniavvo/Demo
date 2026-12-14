@@ -8,11 +8,31 @@ public class Plat
     public string Info { get ; private set ; }
 
 
-    public Plat(string nom , double prix , string info)
+    private Plat()
     {
-        Id = Guid.newGuid();
-        Nom = nom ;
-        Prix = prix ;
+        
+    }
+
+
+    public Plat(string nom, double prix, string info)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nom);
+        ArgumentOutOfRangeException.ThrowIfNegative(prix);
+
+
+        Id = Guid.NewGuid();
+        Nom = nom;
+        Prix = prix;
+        Info = info;
+    }
+
+    public void Update ( string nom , double prix , string info )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nom);
+        ArgumentOutOfRangeException.ThrowIfNegative(prix);
+
+        Nom = nom.Trim();
+        Prix = prix;
         Info = info ;
     }
 
