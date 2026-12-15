@@ -11,6 +11,7 @@ public class AppDbContext : DbContext
 
     public DbSet<Ingredient> Ingredients => Set<Ingredient>();
     public DbSet<Plat> Plats => Set<Plat>();
+    public DbSet<Recette> Recettes => Set<Recette>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -60,6 +61,39 @@ public class AppDbContext : DbContext
             entity.Property(i => i.Info)
                 .HasColumnName("info")
                 .HasMaxLength(255);
-        });;
+        });
+
+        modelBuilder.Entity<Recette>(entity => 
+        {
+            entity.ToTable("recette");
+            entity.HasKey(i => i.Id);
+
+            entity.Property(i => i.Id)
+                .HasColumnName("id");
+
+            entity.Property(i => i.PlatId)
+                .HasColumnName("plat_id")
+                .IsRequired();
+
+            entity.Property(i => i.IngredientId)
+                .HasColumnName("recette_id")
+                .IsRequired();
+
+            entity.Property(i => i.Instruction)
+                .HasColumnName("instruction")
+                .HasMaxLength(255);
+
+            entity.HasOne(i => i.plat)
+                .WithMany()                
+                .HasForeignKey(i => i.PlatId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(i => i.ingredient)
+                .WithMany()
+                .HasForeignKey(i => i.IngredientId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+
+        });
     }
 }

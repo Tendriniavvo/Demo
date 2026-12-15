@@ -1,21 +1,33 @@
 using Demo.Domain.Interface;
 using MediatR;
-using Demo.Domain.Entity
+using Demo.Domain.Entity;
+using RecetteEntity = Demo.Domain.Entity.Recette;
 
 namespace Demo.Application.Recette.Commands.CreateRecette;
 
 public class CreateRecetteCommandHandler : IRequestHandler<CreateRecetteCommand , RecetteDto>
 {
     private readonly IRecetteRepository recetteRepo;
-    private readonly 
+    private readonly IPlatRepository platRepo;
+    private readonly IIngredientRepository ingRepo;
 
-    public CreateRecetteCommandHandler (IRecetteRepository repo)
+    public CreateRecetteCommandHandler (IRecetteRepository recetterepo, IPlatRepository platrepo , IIngredientRepository ingrepo)
     {
-        _repository = repo;
+        recetteRepo = recetterepo;
+        platRepo = platrepo ;
+        ingRepo = ingrepo ;
     }
 
     public async Task<RecetteDto> Handle(CreateRecetteCommand request , CancellationToken ct)
     {
-        var recette = new Recette(request.Plat.Id, request.Plat , request.Ingredient.Id , request.Ingredient ,request.Instruction)
+        var plat = await platRepo.GetByIdAsync(request.PlatId, ct);
+
+        var ingredient = await ingRepo.GetByIdAsync(request.IngredientId, ct);
+
+        var recette = new RecetteEntity(plat , ingredient , request.Instruction);
+
+        await recetteRepo.AddAsync(recette , ct );
+        
+        return new RecetteDto(recette.Id , recette.PlatId , recette.IngredientId , recette.Instruction);
     }
 }

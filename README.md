@@ -1,22 +1,24 @@
 # Guide complet — Demo (.NET / Clean Architecture + CQRS + PostgreSQL)
 
 Ce fichier regroupe :
-1. **Toutes les commandes nécessaires** (création, packages, build, migrations EF Core, lancement, test).
-2. **Qui dépend de qui** entre les 4 couches (`Domain`, `Application`, `Infrastructure`, `WebAPI`).
-3. **L'explication de chaque fichier avec son code exact**, d'où il vient et quelle méthode il appelle.
 
 1. **Toutes les commandes nécessaires** (création, packages, build, migrations EF Core, lancement, test).
 2. **Qui dépend de qui** entre les 4 couches (`Domain`, `Application`, `Infrastructure`, `WebAPI`).
 3. **L'explication de chaque fichier avec son code exact**, d'où il vient et quelle méthode il appelle.
+4. **Toutes les commandes nécessaires** (création, packages, build, migrations EF Core, lancement, test).
+5. **Qui dépend de qui** entre les 4 couches (`Domain`, `Application`, `Infrastructure`, `WebAPI`).
+6. **L'explication de chaque fichier avec son code exact**, d'où il vient et quelle méthode il appelle.
 
 ---
 
 ## 1. Toutes les commandes nécessaires et leur rôle (depuis `D:\ITU\AllForOne\Demo`)
 
 ### A. Initialisation du projet (création, références et packages)
+
 ```powershell
 dotnet new sln -n Demo
 ```
+
 - **Rôle** : Crée le fichier solution (`Demo.slnx`) qui regroupe tous les projets au même endroit.
 
 ```powershell
@@ -25,6 +27,7 @@ dotnet new classlib -n Demo.Application -o src/Demo.Application
 dotnet new classlib -n Demo.Infrastructure -o src/Demo.Infrastructure
 dotnet new webapi -n Demo.WebAPI -o src/Demo.WebAPI
 ```
+
 - **Rôle** : Crée les 4 couches dans le dossier `src/` : 3 bibliothèques de classes (`classlib`) et 1 projet API Web (`webapi`). `-n` fixe le nom du projet, `-o` fixe le dossier de sortie.
 
 ```powershell
@@ -33,6 +36,7 @@ dotnet sln Demo.slnx add src/Demo.Application/Demo.Application.csproj
 dotnet sln Demo.slnx add src/Demo.Infrastructure/Demo.Infrastructure.csproj
 dotnet sln Demo.slnx add src/Demo.WebAPI/Demo.WebAPI.csproj
 ```
+
 - **Rôle** : Rattache chaque `.csproj` au fichier solution `Demo.slnx` pour pouvoir compiler tout d'un coup avec `dotnet build Demo.slnx`.
 
 ```powershell
@@ -40,6 +44,7 @@ dotnet add src/Demo.Application/Demo.Application.csproj reference src/Demo.Domai
 dotnet add src/Demo.Infrastructure/Demo.Infrastructure.csproj reference src/Demo.Application/Demo.Application.csproj
 dotnet add src/Demo.WebAPI/Demo.WebAPI.csproj reference src/Demo.Application/Demo.Application.csproj src/Demo.Infrastructure/Demo.Infrastructure.csproj
 ```
+
 - **Rôle** : Définit qui a le droit d'utiliser le code de qui (Clean Architecture) :
   - `Application` peut utiliser `Domain`.
   - `Infrastructure` peut utiliser `Application` (et `Domain` par transition).
@@ -48,40 +53,48 @@ dotnet add src/Demo.WebAPI/Demo.WebAPI.csproj reference src/Demo.Application/Dem
 ```powershell
 dotnet add src/Demo.Application/Demo.Application.csproj package MediatR --version 12.4.1
 ```
+
 - **Rôle** : Installe **MediatR** dans `Application` pour faire le lien entre `Command`/`Query` et leurs `Handler` (pattern CQRS).
 
 ```powershell
 dotnet add src/Demo.Infrastructure/Demo.Infrastructure.csproj package Npgsql.EntityFrameworkCore.PostgreSQL --version 10.0.0
 ```
+
 - **Rôle** : Installe le pilote **Entity Framework Core pour PostgreSQL** dans `Infrastructure` (permet d'utiliser `options.UseNpgsql(...)`).
 
 ```powershell
 dotnet add src/Demo.WebAPI/Demo.WebAPI.csproj package Microsoft.EntityFrameworkCore.Design --version 10.0.0
 ```
+
 - **Rôle** : Fournit les outils de design EF Core au projet de démarrage (`WebAPI`) pour que la commande `dotnet ef migrations add` puisse lire `AppDbContext` et générer les migrations.
 
 ```powershell
 dotnet add src/Demo.WebAPI/Demo.WebAPI.csproj package Swashbuckle.AspNetCore
 ```
+
 - **Rôle** : Installe **Swagger / Swagger UI** dans `WebAPI` pour tester les endpoints depuis le navigateur (`/swagger`).
 
 ```powershell
 dotnet new tool-manifest --force
 dotnet tool install dotnet-ef --version 10.0.0
 ```
+
 - **Rôle** : Crée le fichier `dotnet-tools.json` et installe localement l'outil en ligne de commande `dotnet-ef` (indispensable pour exécuter `dotnet ef migrations ...` et `dotnet ef database ...`).
 
 ---
 
 ### B. Commandes quotidiennes (Build, Migrations, Base de données, Run)
+
 ```powershell
 dotnet build Demo.slnx
 ```
+
 - **Rôle** : Restaure les dépendances si besoin et compile les 4 projets de la solution pour vérifier qu'il n'y a aucune erreur C#.
 
 ```powershell
 dotnet ef migrations add NomDeLaMigration --project src/Demo.Infrastructure --startup-project src/Demo.WebAPI
 ```
+
 - **Rôle** : Compare `AppDbContext.cs` avec `AppDbContextModelSnapshot.cs` et génère les fichiers C# de migration (`Up` / `Down`) dans `Demo.Infrastructure/Migrations/`.
   - `--project src/Demo.Infrastructure` : indique où se trouve `AppDbContext` et où créer la migration.
   - `--startup-project src/Demo.WebAPI` : indique où se trouvent `Program.cs` et `appsettings.json` (la chaîne de connexion).
@@ -89,30 +102,37 @@ dotnet ef migrations add NomDeLaMigration --project src/Demo.Infrastructure --st
 ```powershell
 dotnet ef database update --project src/Demo.Infrastructure --startup-project src/Demo.WebAPI
 ```
+
 - **Rôle** : Exécute les migrations qui n'ont pas encore été appliquées sur PostgreSQL (crée la base `DemoDb` si besoin et crée/modifie les tables).
 
 ```powershell
 dotnet ef migrations list --project src/Demo.Infrastructure --startup-project src/Demo.WebAPI
 ```
+
 - **Rôle** : Affiche toutes les migrations existantes et indique si chacune est déjà appliquée ou en attente `(Pending)` dans PostgreSQL.
 
 ```powershell
 dotnet ef migrations remove --project src/Demo.Infrastructure --startup-project src/Demo.WebAPI
 ```
+
 - **Rôle** : Supprime la toute dernière migration générée (utile si vous avez fait une erreur avant de lancer `database update`).
 
 ```powershell
 dotnet run --project src/Demo.WebAPI
 ```
+
 - **Rôle** : Compile et démarre le serveur Web API sur `http://localhost:5112` (Swagger accessible sur `http://localhost:5112/swagger`).
 
 ```powershell
 Invoke-RestMethod -Uri "http://localhost:5112/api/ingredients" -Method Post -ContentType "application/json" -Body '{"nom":"Farine","prix":2.5,"type":"solide"}'
 ```
+
 - **Rôle** : Envoie une requête HTTP `POST` en JSON depuis PowerShell vers l'API (alternative à Swagger pour insérer un ingrédient).
 
 # 7. Tester un POST en PowerShell (dans un 2e terminal pendant que l'API tourne)
+
 Invoke-RestMethod -Uri "http://localhost:5112/api/ingredients" -Method Post -ContentType "application/json" -Body '{"nom":"Farine","prix":2.5,"type":"solide"}'
+
 ```
 
 ---
@@ -125,12 +145,12 @@ Demo.WebAPI
    └── dépend de ──▶ Demo.Infrastructure ── dépend de ──▶ Demo.Application ──▶ Demo.Domain
 ```
 
-| Couche | Dépend de | Ne connaît jamais | Rôle |
-| :--- | :--- | :--- | :--- |
-| **Domain** | Rien (C# pur) | EF Core, PostgreSQL, MediatR, HTTP | Contient les entités (`Ingredient`) et les interfaces (`IIngredientRepository`) |
-| **Application** | `Domain` + `MediatR` | EF Core, PostgreSQL, HTTP (`Controller`) | Contient les `Command` / `Query` + leurs `Handler` + les `DTO` |
-| **Infrastructure** | `Application` + `Domain` + `Npgsql EF Core` | HTTP (`Controller`) | Implémente `IIngredientRepository`, configure `AppDbContext` et stocke les `Migrations` |
-| **WebAPI** | `Application` + `Infrastructure` + `Swashbuckle` | Les détails SQL | Reçoit les requêtes HTTP, appelle `_sender.Send(...)` (MediatR) et expose Swagger |
+| Couche                   | Dépend de                                             | Ne connaît jamais                         | Rôle                                                                                          |
+| :----------------------- | :----------------------------------------------------- | :----------------------------------------- | :--------------------------------------------------------------------------------------------- |
+| **Domain**         | Rien (C# pur)                                          | EF Core, PostgreSQL, MediatR, HTTP         | Contient les entités (`Ingredient`) et les interfaces (`IIngredientRepository`)           |
+| **Application**    | `Domain` + `MediatR`                               | EF Core, PostgreSQL, HTTP (`Controller`) | Contient les `Command` / `Query` + leurs `Handler` + les `DTO`                         |
+| **Infrastructure** | `Application` + `Domain` + `Npgsql EF Core`      | HTTP (`Controller`)                      | Implémente `IIngredientRepository`, configure `AppDbContext` et stocke les `Migrations` |
+| **WebAPI**         | `Application` + `Infrastructure` + `Swashbuckle` | Les détails SQL                           | Reçoit les requêtes HTTP, appelle `_sender.Send(...)` (MediatR) et expose Swagger          |
 
 ---
 
@@ -141,6 +161,7 @@ Demo.WebAPI
 ### ÉTAPE 1 — Couche `Demo.Domain`
 
 #### 1.1 `src/Demo.Domain/Entity/Ingredient.cs`
+
 - **Rôle** : Représente la table métier `Ingredient`. C'est ici qu'on génère l'`Id` (`Guid.NewGuid()`) et qu'on protège les données (pas de nom vide, pas de prix négatif).
 - **Appelé par** : `CreateIngredientCommandHandler`, `UpdateIngredientCommandHandler`, et lu par `IngredientRepository` / `AppDbContext`.
 - **Dépend de** : Personne.
@@ -232,6 +253,7 @@ public interface IIngredientRepository
         Type = type.Trim();
     }
 }
+
 ```
 
 #### 1.2 `src/Demo.Domain/Interface/IIngredientRepository.cs`
@@ -258,6 +280,7 @@ public interface IIngredientRepository
 ### ÉTAPE 2 — Couche `Demo.Application` (CQRS + MediatR)
 
 #### 2.1 `src/Demo.Application/DependencyInjection.cs`
+
 - **Rôle** : Enregistre MediatR et scanne automatiquement tout le projet `Demo.Application` pour trouver tous les `CommandHandler` et `QueryHandler`.
 - **Appelé par** : `Program.cs` (`builder.Services.AddApplication()`).
 
@@ -279,6 +302,7 @@ public static class DependencyInjection
 ```
 
 #### 2.2 `src/Demo.Application/Ingredient/IngredientDto.cs`
+
 - **Rôle** : Objet simple renvoyé par l'API (au lieu de renvoyer directement l'entité `Domain`).
 - **Utilisé par** : Tous les `Handler` et `IngredientsController`.
 
@@ -289,6 +313,7 @@ public record IngredientDto(Guid Id, string Nom, double Prix, string Type);
 ```
 
 #### 2.3 `CreateIngredientCommand.cs` & `CreateIngredientCommandHandler.cs`
+
 - **Rôle** :
   - `CreateIngredientCommand` transporte les données envoyées par le client (`Nom`, `Prix`, `Type`).
   - `CreateIngredientCommandHandler.Handle(...)` crée l'entité `Ingredient` (`Domain`), demande à `IIngredientRepository.AddAsync(...)` de l'enregistrer, puis renvoie un `IngredientDto`.
@@ -332,6 +357,7 @@ public class CreateIngredientCommandHandler : IRequestHandler<CreateIngredientCo
 ```
 
 #### 2.4 `UpdateIngredientCommand.cs` & `UpdateIngredientCommandHandler.cs`
+
 - **Rôle** : Met à jour un ingrédient existant.
 - **Appelé par** : `IngredientsController.Update(...)`.
 - **Appelle** : `_repository.GetByIdAsync(...)`, `ingredient.Update(...)` (`Domain`), puis `_repository.UpdateAsync(...)`.
@@ -376,6 +402,7 @@ public class UpdateIngredientCommandHandler : IRequestHandler<UpdateIngredientCo
 ```
 
 #### 2.5 `DeleteIngredientCommand.cs` & `DeleteIngredientCommandHandler.cs`
+
 - **Rôle** : Supprime un ingrédient par son `Id`. Retourne `false` si inexistant, `true` si supprimé.
 - **Appelé par** : `IngredientsController.Delete(...)`.
 - **Appelle** : `_repository.GetByIdAsync(...)` puis `_repository.DeleteAsync(...)`.
@@ -418,6 +445,7 @@ public class DeleteIngredientCommandHandler : IRequestHandler<DeleteIngredientCo
 ```
 
 #### 2.6 `GetAllIngredientsQuery.cs` & `GetAllIngredientsQueryHandler.cs`
+
 - **Rôle** : Lit tous les ingrédients (lecture seule = `Query`).
 - **Appelé par** : `IngredientsController.GetAll(...)`.
 - **Appelle** : `_repository.GetAllAsync(...)`.
@@ -458,6 +486,7 @@ public class GetAllIngredientsQueryHandler : IRequestHandler<GetAllIngredientsQu
 ```
 
 #### 2.7 `GetIngredientByIdQuery.cs` & `GetIngredientByIdQueryHandler.cs`
+
 - **Rôle** : Lit un seul ingrédient par son `Guid`.
 - **Appelé par** : `IngredientsController.GetById(...)`.
 - **Appelle** : `_repository.GetByIdAsync(...)`.
@@ -503,6 +532,7 @@ public class GetIngredientByIdQueryHandler : IRequestHandler<GetIngredientByIdQu
 ### ÉTAPE 3 — Couche `Demo.Infrastructure` (EF Core + PostgreSQL)
 
 #### 3.1 `src/Demo.Infrastructure/Persistence/AppDbContext.cs`
+
 - **Rôle** : Fait le pont entre vos classes C# (`Ingredient`) et les tables PostgreSQL (`ingredient`). C'est aussi ce fichier que lit `dotnet ef migrations add` pour savoir quelles tables créer.
 - **Utilisé par** : `IngredientRepository` et les outils `dotnet ef`.
 - **Dépend de** : `Ingredient` (`Domain`) et `Microsoft.EntityFrameworkCore`.
@@ -545,8 +575,8 @@ public class AppDbContext : DbContext
 - **Rôle** : Implémentation concrète de `IIngredientRepository` avec EF Core. Traduit chaque appel (`AddAsync`, `GetByIdAsync`, etc.) en requêtes SQL sur PostgreSQL via `_context`.
 - **Dépend de** : `IIngredientRepository` (`Domain`) et `AppDbContext` (`Infrastructure`).
 
-
 #### 3.2 `src/Demo.Infrastructure/Repositories/IngredientRepository.cs`
+
 - **Rôle** : Implémentation concrète de `IIngredientRepository` avec EF Core. Traduit chaque appel (`AddAsync`, `GetByIdAsync`, etc.) en requêtes SQL sur PostgreSQL via `_context`.
 - **Dépend de** : `IIngredientRepository` (`Domain`) et `AppDbContext` (`Infrastructure`).
 
@@ -601,6 +631,7 @@ public class IngredientRepository : IIngredientRepository
 ```
 
 #### 3.3 `src/Demo.Infrastructure/DependencyInjection.cs`
+
 - **Rôle** : Enregistre PostgreSQL (`AppDbContext`) et lie l'interface `IIngredientRepository` à la classe `IngredientRepository`.
 - **Appelé par** : `Program.cs` (`builder.Services.AddInfrastructure(builder.Configuration)`).
 
@@ -637,6 +668,7 @@ public static class DependencyInjection
 ### ÉTAPE 4 — Les Migrations (`src/Demo.Infrastructure/Migrations/`)
 
 #### 4.1 `20261214024319_InitialIngredient.cs`
+
 - **Rôle** : Fichier généré automatiquement par `dotnet ef migrations add InitialIngredient`.
   - `Up(...)` est exécuté par `dotnet ef database update` pour **créer** la table dans PostgreSQL.
   - `Down(...)` permet de revenir en arrière et **supprimer** la table.
@@ -669,6 +701,7 @@ public partial class InitialIngredient : Migration
 ```
 
 #### 4.2 `20261214024319_InitialIngredient.Designer.cs` & `AppDbContextModelSnapshot.cs`
+
 - **Rôle** :
   - `*.Designer.cs` : Métadonnées internes de cette migration (ne pas modifier à la main).
   - `AppDbContextModelSnapshot.cs` : Photo de l'état actuel de vos tables. À la prochaine commande `dotnet ef migrations add ...`, EF Core compare votre `AppDbContext.cs` actuel avec ce snapshot pour générer uniquement les différences.
@@ -678,6 +711,7 @@ public partial class InitialIngredient : Migration
 ### ÉTAPE 5 — Couche `Demo.WebAPI` (HTTP + Swagger + Démarrage)
 
 #### 5.1 `src/Demo.WebAPI/Controllers/IngredientsController.cs`
+
 - **Rôle** : Point d'entrée HTTP (`/api/ingredients`). Reçoit les appels de Swagger/clients, crée la `Command` ou `Query` correspondante et l'envoie à MediatR (`_sender.Send(...)`).
 - **Dépend de** : `MediatR` (`ISender`) et les `Command`/`Query`/`IngredientDto` de `Demo.Application`.
 
@@ -779,6 +813,7 @@ app.Run();
 - `Properties/launchSettings.json` : Définit les ports locaux (`http://localhost:5112` et `https://localhost:7095`) et `ASPNETCORE_ENVIRONMENT=Development` (ce qui active Swagger).
 
 #### 5.2 `src/Demo.WebAPI/Program.cs`
+
 - **Rôle** : Démarre l'application, branche les services (`Controllers`, `Swagger`, `AddApplication()`, `AddInfrastructure(...)`) et active Swagger en mode développement.
 
 ```csharp
@@ -808,6 +843,7 @@ app.Run();
 ```
 
 #### 5.3 `src/Demo.WebAPI/appsettings.json` & `Properties/launchSettings.json`
+
 - `appsettings.json` : Contient la chaîne de connexion `DefaultConnection` (`Host=localhost;Port=5432;Database=DemoDb;Username=postgres;Password=postgres`) lue par `Infrastructure/DependencyInjection.cs`.
 - `Properties/launchSettings.json` : Définit les ports locaux (`http://localhost:5112` et `https://localhost:7095`) et `ASPNETCORE_ENVIRONMENT=Development` (ce qui active Swagger).
 

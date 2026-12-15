@@ -2,7 +2,7 @@ using Demo.Domain.Interface;
 using MediatR;
 
 
-namespace Demo.Application.Plat.Queries.GerAllPlats;
+namespace Demo.Application.Plat.Queries.GetAllPlats;
 
 public class GetAllPlatQueryHandler : IRequestHandler<GetAllPlatQuery, IReadOnlyList<PlatDto>>
 {

@@ -2,7 +2,7 @@ using Demo.Application.Plat;
 using Demo.Application.Plat.Commands.CreatePlat;
 using Demo.Application.Plat.Commands.DeletePlat;
 using Demo.Application.Plat.Commands.UpdatePlat;
-using Demo.Application.Plat.Queries.GerAllPlats;
+using Demo.Application.Plat.Queries.GetAllPlats;
 using Demo.Application.Plat.Queries.GetPlatById;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;

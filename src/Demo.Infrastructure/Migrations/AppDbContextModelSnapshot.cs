@@ -77,6 +77,55 @@ namespace Demo.Infrastructure.Migrations
 
                     b.ToTable("plat", (string)null);
                 });
+
+            modelBuilder.Entity("Demo.Domain.Entity.Recette", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recette_id");
+
+                    b.Property<string>("Instruction")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("instruction");
+
+                    b.Property<Guid>("PlatId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plat_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IngredientId");
+
+                    b.HasIndex("PlatId");
+
+                    b.ToTable("recette", (string)null);
+                });
+
+            modelBuilder.Entity("Demo.Domain.Entity.Recette", b =>
+                {
+                    b.HasOne("Demo.Domain.Entity.Ingredient", "ingredient")
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Domain.Entity.Plat", "plat")
+                        .WithMany()
+                        .HasForeignKey("PlatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ingredient");
+
+                    b.Navigation("plat");
+                });
 #pragma warning restore 612, 618
         }
     }
