@@ -991,14 +991,14 @@ Ils indiquent à ASP.NET Core **où lire** la valeur d'un paramètre dans la req
 
 ---
 
-## 6. Le Tri Générique : étapes, code et méthodes utilisées
+## 6. Tri et Filtres simples (`Plat`) : étapes, code et méthodes utilisées
 
-Le tri générique permet de trier **n'importe quelle entité** (`Plat`, `Ingredient`, `Recette`, …) sur **n'importe quelle colonne** (`Nom`, `Prix`, `Info`, `Id`) en SQL, sans réécrire des `switch` / `if` dans chaque repository.
+Au lieu d'un tri générique avec réflexion (`TriExtensions`), le tri et les filtres sont écrits **directement et simplement** dans `PlatRepository` avec des requêtes LINQ classiques (`Where`, `switch`, `OrderBy`).
 
-### A. Les 5 étapes du tri générique (de `Domain` jusqu'à `WebAPI`)
+### A. Les 4 étapes (de `Domain` jusqu'à `WebAPI`)
 
-#### Étape 1 — `Domain` : définir les paramètres de tri (`src/Demo.Domain/Common/TriParameters.cs`)
-On crée une classe partagée dans `Domain/Common` pour transporter ce que l'utilisateur demande dans l'URL (`?TriPar=prix&TriDesc=true`) :
+#### Étape 1 — `Domain` : définir les paramètres de tri et de filtre (`src/Demo.Domain/Common/TriParameters.cs`)
+On regroupe dans une seule classe tous les critères que l'utilisateur peut envoyer dans l'URL :
 ```csharp
 namespace Demo.Domain.Common;
 
@@ -1006,67 +1006,58 @@ public class TriParameters
 {
     public string? TriPar { get; set; }
     public bool TriDesc { get; set; }
+
+    public string? Nom { get; set; }
+    public decimal? PrixMin { get; set; }
+    public decimal? PrixMax { get; set; }
 }
 ```
-- `TriPar` : nom de la propriété à trier (ex. `"nom"`, `"Prix"`). Nullable (`string?`) si l'utilisateur ne précise rien.
-- `TriDesc` : `false` par défaut (ordre croissant `ASC`), `true` pour ordre décroissant (`DESC`).
+- `TriPar` : colonne de tri (`"nom"` ou `"prix"`).
+- `TriDesc` : `false` = croissant (`ASC`), `true` = décroissant (`DESC`).
+- `Nom`, `PrixMin`, `PrixMax` : filtres optionnels (tous nullables `?` pour n'être appliqués que s'ils sont renseignés).
 
-#### Étape 2 — `Domain` : ajouter la méthode dans l'interface (`src/Demo.Domain/Interface/IPlatRepository.cs`)
+#### Étape 2 — `Domain` : déclarer la méthode dans l'interface (`src/Demo.Domain/Interface/IPlatRepository.cs`)
 ```csharp
 Task<List<Plat>> GetTriesAsync(TriParameters triParameters, CancellationToken ct = default);
 ```
 
-#### Étape 3 — `Infrastructure` : créer la méthode d'extension générique (`src/Demo.Infrastructure/Common/TriExtensions.cs`)
-C'est le cœur du tri générique, utilisable sur **n'importe quel `DbSet<T>`** :
-```csharp
-using System.Reflection;
-using Demo.Domain.Common;
-using Microsoft.EntityFrameworkCore;
-
-namespace Demo.Infrastructure.Common;
-
-public static class TriExtensions
-{
-    public static IQueryable<T> AppliquerTri<T>(
-        this IQueryable<T> query,
-        TriParameters parametres) where T : class
-    {
-        var propertyName = string.IsNullOrWhiteSpace(parametres.TriPar)
-            ? "Id"
-            : typeof(T).GetProperty(
-                  parametres.TriPar.Trim(),
-                  BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance)?.Name ?? "Id";
-
-        return parametres.TriDesc
-            ? query.OrderByDescending(x => EF.Property<object>(x, propertyName))
-            : query.OrderBy(x => EF.Property<object>(x, propertyName));
-    }
-}
-```
-
-#### Étape 4 — `Infrastructure` : appeler `.AppliquerTri(...)` dans le Repository (`src/Demo.Infrastructure/Repositories/PlatRepository.cs`)
+#### Étape 3 — `Infrastructure` : filtrer et trier dans le Repository (`src/Demo.Infrastructure/Repositories/PlatRepository.cs`)
+On construit la requête `IQueryable<Plat>` étape par étape, puis on l'exécute une seule fois à la fin avec `.ToListAsync(ct)` :
 ```csharp
 public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, CancellationToken ct = default)
 {
-    return await _context.Plats
-        .AsNoTracking()
-        .AppliquerTri(parametres)
-        .ToListAsync(ct);
+    var query = _context.Plats.AsNoTracking();
+
+    if (!string.IsNullOrWhiteSpace(parametres.Nom))
+    {
+        query = query.Where(p => p.Nom.Contains(parametres.Nom));
+    }
+
+    if (parametres.PrixMin.HasValue)
+    {
+        var prixMin = (double)parametres.PrixMin.Value;
+        query = query.Where(p => p.Prix >= prixMin);
+    }
+
+    if (parametres.PrixMax.HasValue)
+    {
+        var prixMax = (double)parametres.PrixMax.Value;
+        query = query.Where(p => p.Prix <= prixMax);
+    }
+
+    query = parametres.TriPar?.Trim().ToLowerInvariant() switch
+    {
+        "nom" => parametres.TriDesc ? query.OrderByDescending(p => p.Nom) : query.OrderBy(p => p.Nom),
+        "prix" => parametres.TriDesc ? query.OrderByDescending(p => p.Prix) : query.OrderBy(p => p.Prix),
+        _ => query
+    };
+
+    return await query.ToListAsync(ct);
 }
 ```
-> **Important :** Le tri s'exécute **dans PostgreSQL** (`ORDER BY ...`) avant `.ToListAsync(ct)`, car `AppliquerTri` travaille sur un `IQueryable<Plat>`.
+> **Important :** Tant qu'on n'a pas appelé `.ToListAsync(ct)`, aucun SQL n'est envoyé à PostgreSQL. EF Core combine tous les `.Where(...)` et le `.OrderBy(...)` en **une seule requête SQL** `SELECT ... WHERE ... ORDER BY ...`.
 
-**Pourquoi peut-on appeler `.AppliquerTri(...)` directement dans `PlatRepository` ?**
-1. **Méthode d'extension (`this IQueryable<T> query`)** : dans `TriExtensions.cs`, le mot-clé `this` devant le 1er paramètre autorise C# à appeler `AppliquerTri` avec un point sur n'importe quel `IQueryable<T>`. En réalité, le compilateur transforme :
-   ```csharp
-   _context.Plats.AsNoTracking().AppliquerTri(parametres)
-   // en :
-   TriExtensions.AppliquerTri(_context.Plats.AsNoTracking(), parametres)
-   ```
-2. **Type compatible (`IQueryable<Plat>`)** : `_context.Plats.AsNoTracking()` renvoie un `IQueryable<Plat>`, donc C# déduit automatiquement `T = Plat`.
-3. **Import du namespace (`using Demo.Infrastructure.Common;`)** : présent en haut de `PlatRepository.cs`, c'est lui qui rend la méthode d'extension visible dans le repository *(exactement comme `.Where(...)` ou `.ToListAsync(...)`)*.
-
-#### Étape 5 — `Application` + `WebAPI` : Query, Handler et Endpoint
+#### Étape 4 — `Application` + `WebAPI` : Query, Handler et Endpoint
 1. **Query** (`src/Demo.Application/Plat/Queries/GetPlatTries/GetPlatTriesQuery.cs`) :
    ```csharp
    public class GetPlatTriesQuery : IRequest<List<PlatDto>>
@@ -1089,38 +1080,35 @@ public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, Cancellati
 3. **Controller** (`src/Demo.WebAPI/Controllers/PlatsControllers.cs`) :
    ```csharp
    [HttpGet("tries")]
-   public async Task<IActionResult> GetTries([FromQuery] TriParameters parametres, CancellationToken ct)
+   public async Task<IActionResult> GetTries([FromQuery] TriParameters triParameters, CancellationToken ct)
    {
-       var result = await mediator.Send(new GetPlatTriesQuery { triParameters = parametres }, ct);
+       var result = await mediator.Send(new GetPlatTriesQuery { triParameters = triParameters }, ct);
        return Ok(result);
    }
    ```
-   Exemple d'URL générée : `GET /api/Plats/tries?TriPar=prix&TriDesc=true`
+   Exemple d'URL générée : `GET /api/Plats/tries?Nom=Pizza&PrixMin=5&PrixMax=20&TriPar=prix&TriDesc=true`
 
 ---
 
-### B. Explication détaillée des méthodes et mots-clés utilisés dans le tri générique
+### B. Explication des méthodes et expressions utilisées
 
 | Élément | Rôle et explication |
 | :--- | :--- |
-| **`public static class TriExtensions`** | Une **classe statique** est obligatoire en C# pour déclarer des **méthodes d'extension**. |
-| **`this IQueryable<T> query`** | Le mot-clé **`this`** devant le 1er paramètre transforme `AppliquerTri` en **méthode d'extension** : on peut l'appeler directement avec un point après `_context.Plats.AsNoTracking().AppliquerTri(parametres)`. |
-| **`IQueryable<T>`** | Représente une requête SQL **en cours de construction** (pas encore exécutée). Tant qu'on reste en `IQueryable<T>`, EF Core peut traduire les appels en SQL (`ORDER BY`) avant d'envoyer la requête à PostgreSQL. |
-| **`<T> ... where T : class`** | **Généricité** : `T` peut être remplacé par n'importe quelle entité (`Plat`, `Ingredient`, `Recette`). `where T : class` garantit à EF Core que `T` est une classe référence (une entité). |
-| **`string.IsNullOrWhiteSpace(parametres.TriPar)`** | Vérifie si l'utilisateur n'a pas saisi de colonne de tri (`null`, `""` ou `"   "`). Si c'est le cas, on trie par `"Id"` par défaut. |
-| **`parametres.TriPar.Trim()`** | Supprime les espaces accidentels au début ou à la fin (ex. `" nom "` -> `"nom"`). |
-| **`typeof(T).GetProperty(nom, BindingFlags)`** | Utilise la **réflexion C#** pour chercher sur la classe `T` (ex. `Plat`) la propriété correspondante et récupérer son **vrai nom exact** (`?.Name`, ex. `"nom"` -> `"Nom"`). |
-| **`BindingFlags.IgnoreCase \| BindingFlags.Public \| BindingFlags.Instance`** | Options passées à `GetProperty` : <br>• `IgnoreCase` : ignore majuscules/minuscules (`"nom"` trouve `Nom`).<br>• `Public` : cherche uniquement les propriétés `public`.<br>• `Instance` : cherche les propriétés d'objet (pas `static`). |
-| **`?.Name ?? "Id"`** | Si la propriété demandée n'existe pas sur `T` (ex. `TriPar=inexistant`), `GetProperty` renvoie `null`, `?.Name` renvoie `null`, et **`?? "Id"`** bascule proprement sur `"Id"` au lieu de planter. |
-| **`EF.Property<object>(x, propertyName)`** | Méthode spéciale d'Entity Framework Core qui dit : *« accède dynamiquement à la colonne correspondant à la propriété nommée `propertyName` sur `x` et traduis-la en SQL »*. |
-| **`query.OrderBy(...)` / `query.OrderByDescending(...)`** | Méthodes LINQ traduites par EF Core en `ORDER BY colonne ASC` ou `ORDER BY colonne DESC` dans la requête SQL PostgreSQL. |
-| **`[FromQuery]`** | Attribut ASP.NET Core indiquant que `TriParameters` (`TriPar` et `TriDesc`) vient de la **query string** de l'URL (`?TriPar=prix&TriDesc=true`) et non d'un corps JSON. |
+| **`var query = _context.Plats.AsNoTracking();`** | Crée une requête `IQueryable<Plat>` en lecture seule, sans encore interroger PostgreSQL. |
+| **`query.Where(p => ...)`** | Ajoute une condition `WHERE` à la requête SQL. Chaque `if` ajoute son `AND` uniquement si le filtre est fourni. |
+| **`p.Nom.Contains(parametres.Nom)`** | Traduit par EF Core en SQL (`LIKE '%valeur%'`) pour rechercher les plats dont le nom contient le texte saisi. |
+| **`.HasValue` et `.Value`** | Pour un type nullable (`decimal? PrixMin`), `.HasValue` vérifie qu'une valeur a bien été envoyée (`!= null`) et `.Value` récupère le nombre. |
+| **`(double)parametres.PrixMin.Value`** | Convertit le `decimal` de `TriParameters` en `double`, car `Plat.Prix` est de type `double` (EF Core exige des types compatibles pour comparer `>=` / `<=`). |
+| **`parametres.TriPar?.Trim().ToLowerInvariant()`** | Nettoie la chaîne (`" Nom "` -> `"nom"`) tout en évitant une erreur si `TriPar` vaut `null` grâce à `?.`. |
+| **`switch { "nom" => ..., "prix" => ..., _ => query }`** | Expression `switch` C# moderne : choisit le tri selon la colonne demandée. `_` est le cas par défaut (aucun tri si `TriPar` est vide ou inconnu). |
+| **`cond ? a : b` (opérateur ternaire)** | Si `TriDesc` est `true`, applique `OrderByDescending` (`DESC`), sinon `OrderBy` (`ASC`). |
+| **`.ToListAsync(ct)`** | Exécute enfin la requête SQL complète sur PostgreSQL et renvoie la `List<Plat>`. |
+| **`[FromQuery]`** | Lit `TriPar`, `TriDesc`, `Nom`, `PrixMin`, `PrixMax` directement depuis les paramètres d'URL (`?...`). |
 
 ---
 
-### C. Comment réutiliser ce tri générique sur `Ingredient` ou `Recette` ?
+### C. Comment reproduire le même filtre/tri sur `Ingredient` ?
 
-Grâce à `TriExtensions.AppliquerTri<T>`, vous n'avez **rien à réécrire** dans `TriParameters` ni dans `TriExtensions` :
 1. Ajouter `Task<List<Ingredient>> GetTriesAsync(TriParameters parametres, CancellationToken ct = default);` dans `IIngredientRepository`.
-2. Implémenter dans `IngredientRepository` en appelant simplement `_context.Ingredients.AsNoTracking().AppliquerTri(parametres).ToListAsync(ct)`.
-3. Créer `GetIngredientTriesQuery` + `Handler` dans `Application` et `[HttpGet("tries")]` dans `IngredientsController`.
+2. Implémenter `GetTriesAsync` dans `IngredientRepository` sur `_context.Ingredients.AsNoTracking()` avec les mêmes `if` (`Nom`, `PrixMin`, `PrixMax`) et le `switch` sur `TriPar`.
+3. Créer `GetIngredientTriesQuery` + `Handler` dans `Demo.Application` et `[HttpGet("tries")]` dans `IngredientsController`.

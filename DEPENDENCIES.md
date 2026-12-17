@@ -89,8 +89,7 @@ Demo.WebAPI
 - **Dépendances internes (dans le code) :**
   - **`Persistence/AppDbContext.cs`** : dépend d'EF Core et des Entités du Domain (`Ingredient`, `Plat`, `Recette`) pour mapper les tables PostgreSQL (`ingredient`, `plat`, `recette`).
   - **`Persistence/UnitOfWork.cs`** : dépend de `IUnitOfWork` (`Domain`) et `AppDbContext` (`Infrastructure`).
-  - **`Repositories/*Repository.cs`** : dépendent de `I*Repository` (`Domain`), `AppDbContext` (`Infrastructure`), `TriExtensions` (`Infrastructure.Common`) et `TriParameters` (`Domain.Common`).
-  - **`Common/TriExtensions.cs`** : dépend d'EF Core (`EF.Property`) et de `TriParameters` (`Domain.Common`).
+  - **`Repositories/*Repository.cs`** : dépendent de `I*Repository` (`Domain`), `AppDbContext` (`Infrastructure`) et `TriParameters` (`Domain.Common`).
   - **`Migrations/*`** : générées par EF Core à partir d'`AppDbContext`.
   - **`DependencyInjection.cs` (`AddInfrastructure`)** : branche les implémentations concrètes sur les interfaces du Domain :
     ```csharp

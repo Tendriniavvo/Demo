@@ -2,7 +2,6 @@ using Demo.Domain.Entity;
 using Demo.Domain.Common;
 using Demo.Domain.Interface;
 using Demo.Infrastructure.Persistence;
-using Demo.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
 
 
@@ -48,10 +47,35 @@ public class PlatRepository : IPlatRepository
 
     public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, CancellationToken ct = default)
     {
-        return await _context.Plats
-            .AsNoTracking()
-            .AppliquerTri(parametres)
-            .ToListAsync(ct);
+        var query = _context.Plats.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(parametres.Nom))
+        {
+            query = query.Where(p => p.Nom.Contains(parametres.Nom));
+        }
+
+        if (parametres.PrixMin.HasValue)
+        {
+            var prixMin = (double)parametres.PrixMin.Value;
+            query = query.Where(p => p.Prix >= prixMin);
+        }
+
+        if (parametres.PrixMax.HasValue)
+        {
+            var prixMax = (double)parametres.PrixMax.Value;
+            query = query.Where(p => p.Prix <= prixMax);
+        }
+
+        query = parametres.TriPar?.Trim().ToLowerInvariant() switch
+        {
+            "nom" => parametres.TriDesc ? query.OrderByDescending(p => p.Nom) : query.OrderBy(p => p.Nom),
+            "prix" => parametres.TriDesc ? query.OrderByDescending(p => p.Prix) : query.OrderBy(p => p.Prix),
+            _ => query
+        };
+
+        query = query.Skip(parametres.Skip).Take(parametres.Take);
+
+        return await query.ToListAsync(ct);
     }
 
 

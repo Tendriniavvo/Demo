@@ -51,9 +51,9 @@ public class PlatsController(IMediator mediator) : ControllerBase
     }
 
     [HttpGet("tries")]
-    public async Task<IActionResult> GetTries([FromQuery] TriParameters parametres, CancellationToken ct)
+    public async Task<IActionResult> GetTries([FromQuery] TriParameters triParameters, CancellationToken ct)
     {
-        var result = await mediator.Send(new GetPlatTriesQuery { triParameters = parametres }, ct);
+        var result = await mediator.Send(new GetPlatTriesQuery { triParameters = triParameters }, ct);
         return Ok(result);
     }
 
