@@ -951,14 +951,176 @@ app.Run();
 #### `AddScoped<IInterface, Implementation>()`
 - Enregistre un service dans le conteneur d'injection de dépendances avec une durée de vie **par requête HTTP** (`Scoped`) : une même instance de `AppDbContext` / `UnitOfWork` / Repository est partagée pendant toute la durée d'une requête HTTP, puis libérée à la fin.
 
-#### Attributs de contrôleur (`[ApiController]`, `[Route]`, `[HttpGet]`, `[HttpPost]`, `[HttpPut]`, `[HttpDelete]`, `[FromBody]`)
+#### Attributs de contrôleur (`[ApiController]`, `[Route]`, `[HttpGet]`, `[HttpPost]`, `[HttpPut]`, `[HttpDelete]`)
 - **`[ApiController]`** : active les comportements automatiques d'API (validation du modèle, réponses 400 automatiques, binding JSON).
 - **`[Route("api/[controller]")]`** : génère l'URL à partir du nom du contrôleur (`IngredientsController` -> `/api/ingredients`).
 - **`[HttpGet]`, `[HttpGet("{id:guid}")]`, `[HttpPost]`, `[HttpPut("{id:guid}")]`, `[HttpDelete("{id:guid}")]`** : associent chaque méthode C# à un verbe HTTP et contraignent `{id:guid}` à être un `Guid` valide.
-- **`[FromBody]`** : lit le JSON envoyé dans le corps de la requête HTTP et le convertit en objet C#.
+
+#### Attributs de provenance des paramètres (`[FromBody]`, `[FromQuery]`, `[FromRoute]`, etc.)
+Ils indiquent à ASP.NET Core **où lire** la valeur d'un paramètre dans la requête HTTP :
+
+| Attribut | Où sont lues les données ? | Quand l'utiliser ? | Exemple concret |
+| :--- | :--- | :--- | :--- |
+| **`[FromBody]`** | Dans le **corps JSON** de la requête | `POST` / `PUT` / `PATCH` pour envoyer un objet complexe (création, modification) | `Create([FromBody] CreateIngredientCommand command)` |
+| **`[FromQuery]`** | Dans l'URL **après `?`** (`?TriPar=prix&TriDesc=true`) | `GET` pour **filtrer, trier ou paginer** | `GetTries([FromQuery] TriParameters parametres)` |
+| **`[FromRoute]`** | Directement dans le **chemin de l'URL** (`/api/plats/{id}`) | Identifier une ressource précise (`id`, `slug`). *(Implicite sur `{id:guid}` avec `[ApiController]`)* | `GetById([FromRoute] Guid id)` |
+| **`[FromHeader]`** | Dans les **en-têtes HTTP** (`Headers`) | Lire un token custom, langue (`Accept-Language`), clé API, version | `Get([FromHeader(Name = "X-Api-Key")] string apiKey)` |
+| **`[FromForm]`** | Dans un formulaire **`multipart/form-data`** | Upload de **fichiers** (`IFormFile`) ou formulaire HTML classique | `Upload([FromForm] IFormFile image)` |
+| **`[FromServices]`** | Depuis le **conteneur DI** (sans passer par HTTP) | Injecter un service (`IMediator`, logger…) uniquement dans **une seule action** au lieu du constructeur | `Get([FromServices] IMediator mediator)` |
+
+**Comment choisir rapidement ?**
+1. C'est un **ID dans l'URL** (`/api/ingredients/123-...`) → **`[FromRoute]`** (ou rien avec `[ApiController]`, il le détecte via `{id}`).
+2. Ce sont des **critères de recherche / tri / pagination** dans l'URL (`?TriPar=nom&TriDesc=false`) → **`[FromQuery]`** *(car `GET` n'a pas de body)*.
+3. C'est un **objet JSON** envoyé pour créer ou modifier (`POST`, `PUT`) → **`[FromBody]`**.
+4. C'est un **fichier** envoyé → **`[FromForm]`**.
+5. C'est une info technique dans les **en-têtes HTTP** → **`[FromHeader]`**.
+6. On peut aussi **combiner** plusieurs sources dans une même méthode, comme dans `Update` :
+   ```csharp
+   [HttpPut("{id:guid}")]
+   public async Task<ActionResult<PlatDto>> Update(
+       [FromRoute] Guid id,                 // vient de l'URL : /api/plats/{id}
+       [FromBody] UpdatePlatRequest request, // vient du JSON dans le Body
+       CancellationToken ct)
+   ```
 
 #### Réponses HTTP (`Ok`, `CreatedAtAction`, `NoContent`, `NotFound`)
 - **`Ok(result)`** -> `200 OK` avec les données JSON.
 - **`CreatedAtAction(nameof(GetById), new { id = created.Id }, created)`** -> `201 Created` avec l'objet créé et l'en-tête `Location` pointant vers son URL `GET`.
 - **`NoContent()`** -> `204 No Content` (succès d'une suppression sans corps de réponse).
 - **`NotFound()`** -> `404 Not Found` (quand l'ID demandé n'existe pas).
+
+---
+
+## 6. Le Tri Générique : étapes, code et méthodes utilisées
+
+Le tri générique permet de trier **n'importe quelle entité** (`Plat`, `Ingredient`, `Recette`, …) sur **n'importe quelle colonne** (`Nom`, `Prix`, `Info`, `Id`) en SQL, sans réécrire des `switch` / `if` dans chaque repository.
+
+### A. Les 5 étapes du tri générique (de `Domain` jusqu'à `WebAPI`)
+
+#### Étape 1 — `Domain` : définir les paramètres de tri (`src/Demo.Domain/Common/TriParameters.cs`)
+On crée une classe partagée dans `Domain/Common` pour transporter ce que l'utilisateur demande dans l'URL (`?TriPar=prix&TriDesc=true`) :
+```csharp
+namespace Demo.Domain.Common;
+
+public class TriParameters
+{
+    public string? TriPar { get; set; }
+    public bool TriDesc { get; set; }
+}
+```
+- `TriPar` : nom de la propriété à trier (ex. `"nom"`, `"Prix"`). Nullable (`string?`) si l'utilisateur ne précise rien.
+- `TriDesc` : `false` par défaut (ordre croissant `ASC`), `true` pour ordre décroissant (`DESC`).
+
+#### Étape 2 — `Domain` : ajouter la méthode dans l'interface (`src/Demo.Domain/Interface/IPlatRepository.cs`)
+```csharp
+Task<List<Plat>> GetTriesAsync(TriParameters triParameters, CancellationToken ct = default);
+```
+
+#### Étape 3 — `Infrastructure` : créer la méthode d'extension générique (`src/Demo.Infrastructure/Common/TriExtensions.cs`)
+C'est le cœur du tri générique, utilisable sur **n'importe quel `DbSet<T>`** :
+```csharp
+using System.Reflection;
+using Demo.Domain.Common;
+using Microsoft.EntityFrameworkCore;
+
+namespace Demo.Infrastructure.Common;
+
+public static class TriExtensions
+{
+    public static IQueryable<T> AppliquerTri<T>(
+        this IQueryable<T> query,
+        TriParameters parametres) where T : class
+    {
+        var propertyName = string.IsNullOrWhiteSpace(parametres.TriPar)
+            ? "Id"
+            : typeof(T).GetProperty(
+                  parametres.TriPar.Trim(),
+                  BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance)?.Name ?? "Id";
+
+        return parametres.TriDesc
+            ? query.OrderByDescending(x => EF.Property<object>(x, propertyName))
+            : query.OrderBy(x => EF.Property<object>(x, propertyName));
+    }
+}
+```
+
+#### Étape 4 — `Infrastructure` : appeler `.AppliquerTri(...)` dans le Repository (`src/Demo.Infrastructure/Repositories/PlatRepository.cs`)
+```csharp
+public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, CancellationToken ct = default)
+{
+    return await _context.Plats
+        .AsNoTracking()
+        .AppliquerTri(parametres)
+        .ToListAsync(ct);
+}
+```
+> **Important :** Le tri s'exécute **dans PostgreSQL** (`ORDER BY ...`) avant `.ToListAsync(ct)`, car `AppliquerTri` travaille sur un `IQueryable<Plat>`.
+
+**Pourquoi peut-on appeler `.AppliquerTri(...)` directement dans `PlatRepository` ?**
+1. **Méthode d'extension (`this IQueryable<T> query`)** : dans `TriExtensions.cs`, le mot-clé `this` devant le 1er paramètre autorise C# à appeler `AppliquerTri` avec un point sur n'importe quel `IQueryable<T>`. En réalité, le compilateur transforme :
+   ```csharp
+   _context.Plats.AsNoTracking().AppliquerTri(parametres)
+   // en :
+   TriExtensions.AppliquerTri(_context.Plats.AsNoTracking(), parametres)
+   ```
+2. **Type compatible (`IQueryable<Plat>`)** : `_context.Plats.AsNoTracking()` renvoie un `IQueryable<Plat>`, donc C# déduit automatiquement `T = Plat`.
+3. **Import du namespace (`using Demo.Infrastructure.Common;`)** : présent en haut de `PlatRepository.cs`, c'est lui qui rend la méthode d'extension visible dans le repository *(exactement comme `.Where(...)` ou `.ToListAsync(...)`)*.
+
+#### Étape 5 — `Application` + `WebAPI` : Query, Handler et Endpoint
+1. **Query** (`src/Demo.Application/Plat/Queries/GetPlatTries/GetPlatTriesQuery.cs`) :
+   ```csharp
+   public class GetPlatTriesQuery : IRequest<List<PlatDto>>
+   {
+       public TriParameters triParameters { get; set; } = new();
+   }
+   ```
+2. **Handler** (`src/Demo.Application/Plat/Queries/GetPlatTries/GetPlatTriesQueryHndler.cs`) :
+   ```csharp
+   public class GetPlatTriesQueryHandler(
+       IPlatRepository repository) : IRequestHandler<GetPlatTriesQuery, List<PlatDto>>
+   {
+       public async Task<List<PlatDto>> Handle(GetPlatTriesQuery request, CancellationToken ct)
+       {
+           var plats = await repository.GetTriesAsync(request.triParameters, ct);
+           return plats.Select(plat => new PlatDto(plat.Id, plat.Nom, plat.Prix, plat.Info)).ToList();
+       }
+   }
+   ```
+3. **Controller** (`src/Demo.WebAPI/Controllers/PlatsControllers.cs`) :
+   ```csharp
+   [HttpGet("tries")]
+   public async Task<IActionResult> GetTries([FromQuery] TriParameters parametres, CancellationToken ct)
+   {
+       var result = await mediator.Send(new GetPlatTriesQuery { triParameters = parametres }, ct);
+       return Ok(result);
+   }
+   ```
+   Exemple d'URL générée : `GET /api/Plats/tries?TriPar=prix&TriDesc=true`
+
+---
+
+### B. Explication détaillée des méthodes et mots-clés utilisés dans le tri générique
+
+| Élément | Rôle et explication |
+| :--- | :--- |
+| **`public static class TriExtensions`** | Une **classe statique** est obligatoire en C# pour déclarer des **méthodes d'extension**. |
+| **`this IQueryable<T> query`** | Le mot-clé **`this`** devant le 1er paramètre transforme `AppliquerTri` en **méthode d'extension** : on peut l'appeler directement avec un point après `_context.Plats.AsNoTracking().AppliquerTri(parametres)`. |
+| **`IQueryable<T>`** | Représente une requête SQL **en cours de construction** (pas encore exécutée). Tant qu'on reste en `IQueryable<T>`, EF Core peut traduire les appels en SQL (`ORDER BY`) avant d'envoyer la requête à PostgreSQL. |
+| **`<T> ... where T : class`** | **Généricité** : `T` peut être remplacé par n'importe quelle entité (`Plat`, `Ingredient`, `Recette`). `where T : class` garantit à EF Core que `T` est une classe référence (une entité). |
+| **`string.IsNullOrWhiteSpace(parametres.TriPar)`** | Vérifie si l'utilisateur n'a pas saisi de colonne de tri (`null`, `""` ou `"   "`). Si c'est le cas, on trie par `"Id"` par défaut. |
+| **`parametres.TriPar.Trim()`** | Supprime les espaces accidentels au début ou à la fin (ex. `" nom "` -> `"nom"`). |
+| **`typeof(T).GetProperty(nom, BindingFlags)`** | Utilise la **réflexion C#** pour chercher sur la classe `T` (ex. `Plat`) la propriété correspondante et récupérer son **vrai nom exact** (`?.Name`, ex. `"nom"` -> `"Nom"`). |
+| **`BindingFlags.IgnoreCase \| BindingFlags.Public \| BindingFlags.Instance`** | Options passées à `GetProperty` : <br>• `IgnoreCase` : ignore majuscules/minuscules (`"nom"` trouve `Nom`).<br>• `Public` : cherche uniquement les propriétés `public`.<br>• `Instance` : cherche les propriétés d'objet (pas `static`). |
+| **`?.Name ?? "Id"`** | Si la propriété demandée n'existe pas sur `T` (ex. `TriPar=inexistant`), `GetProperty` renvoie `null`, `?.Name` renvoie `null`, et **`?? "Id"`** bascule proprement sur `"Id"` au lieu de planter. |
+| **`EF.Property<object>(x, propertyName)`** | Méthode spéciale d'Entity Framework Core qui dit : *« accède dynamiquement à la colonne correspondant à la propriété nommée `propertyName` sur `x` et traduis-la en SQL »*. |
+| **`query.OrderBy(...)` / `query.OrderByDescending(...)`** | Méthodes LINQ traduites par EF Core en `ORDER BY colonne ASC` ou `ORDER BY colonne DESC` dans la requête SQL PostgreSQL. |
+| **`[FromQuery]`** | Attribut ASP.NET Core indiquant que `TriParameters` (`TriPar` et `TriDesc`) vient de la **query string** de l'URL (`?TriPar=prix&TriDesc=true`) et non d'un corps JSON. |
+
+---
+
+### C. Comment réutiliser ce tri générique sur `Ingredient` ou `Recette` ?
+
+Grâce à `TriExtensions.AppliquerTri<T>`, vous n'avez **rien à réécrire** dans `TriParameters` ni dans `TriExtensions` :
+1. Ajouter `Task<List<Ingredient>> GetTriesAsync(TriParameters parametres, CancellationToken ct = default);` dans `IIngredientRepository`.
+2. Implémenter dans `IngredientRepository` en appelant simplement `_context.Ingredients.AsNoTracking().AppliquerTri(parametres).ToListAsync(ct)`.
+3. Créer `GetIngredientTriesQuery` + `Handler` dans `Application` et `[HttpGet("tries")]` dans `IngredientsController`.
