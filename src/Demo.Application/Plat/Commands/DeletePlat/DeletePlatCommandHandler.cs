@@ -5,24 +5,19 @@ using MediatR;
 namespace Demo.Application.Plat.Commands.DeletePlat;
 
 
-public class DeletePlatCommandHandler : IRequestHandler<DeletePlatCommand, bool>
+public class DeletePlatCommandHandler(
+    IPlatRepository repository,
+    IUnitOfWork uow) : IRequestHandler<DeletePlatCommand, bool>
 {
-    private readonly IPlatRepository _repository;
-
-    public DeletePlatCommandHandler(IPlatRepository repo)
-    {
-        _repository = repo;
-    }
-
-
     public async Task<bool> Handle(DeletePlatCommand request, CancellationToken ct)
     {
-        var plat = await _repository.GetByIdAsync(request.Id,ct);
-        if(plat is null)
+        var plat = await repository.GetByIdAsync(request.Id, ct);
+        if (plat is null)
         {
             return false;
         }
-        await _repository.DeleteAsync(plat, ct);
+        await repository.DeleteAsync(plat, ct);
+        await uow.SaveChangesAsync(ct);
         return true;
     }
 }

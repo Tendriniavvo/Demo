@@ -4,34 +4,24 @@ using MediatR;
 
 namespace Demo.Application.Recette.Commands.UpdateRecette;
 
-public class UpdateRecetteCommandHandler : IRequestHandler<UpdateRecetteCommand , RecetteDto>
+public class UpdateRecetteCommandHandler(
+    IPlatRepository platRepo,
+    IIngredientRepository ingRepo,
+    IRecetteRepository recetteRepo,
+    IUnitOfWork uow) : IRequestHandler<UpdateRecetteCommand, RecetteDto>
 {
-    private readonly IPlatRepository _platRepo ;
-    
-    private readonly IIngredientRepository _ingRepo ; 
-
-    private readonly IRecetteRepository _recetteRepo ; 
-
-    public UpdateRecetteCommandHandler(IPlatRepository repoPlat , IIngredientRepository ingRepo , IRecetteRepository recetteRepo)
+    public async Task<RecetteDto> Handle(UpdateRecetteCommand request, CancellationToken ct)
     {
-        _platRepo = repoPlat ;
-        _ingRepo = ingRepo ; 
-        _recetteRepo = recetteRepo ;
-    }
+        var plat = await platRepo.GetByIdAsync(request.PlatId, ct);
 
-    public async Task<RecetteDto> Handle(UpdateRecetteCommand request , CancellationToken ct)
-    {
-        var plat = await _platRepo.GetByIdAsync(request.PlatId , ct);
+        var ingredient = await ingRepo.GetByIdAsync(request.IngredientId, ct);
 
-        var ingredient = await _ingRepo.GetByIdAsync(request.IngredientId , ct);
+        var recette = await recetteRepo.GetByIdAsync(request.Id, ct);
 
-        var recette = await _recetteRepo.GetByIdAsync(request.Id , ct);
+        recette.Update(plat, ingredient, request.Instruction);
+        await recetteRepo.UpdateAsync(recette, ct);
+        await uow.SaveChangesAsync(ct);
 
-        recette.Update(plat , ingredient , request.Instruction);
-        await _recetteRepo.UpdateAsync(recette , ct);
-
-        return new RecetteDto(recette.Id , recette.PlatId , recette.IngredientId , recette.Instruction);
-
-
+        return new RecetteDto(recette.Id, recette.PlatId, recette.IngredientId, recette.Instruction);
     }
 }

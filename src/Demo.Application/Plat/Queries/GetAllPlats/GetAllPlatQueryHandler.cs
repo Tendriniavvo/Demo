@@ -4,19 +4,12 @@ using MediatR;
 
 namespace Demo.Application.Plat.Queries.GetAllPlats;
 
-public class GetAllPlatQueryHandler : IRequestHandler<GetAllPlatQuery, IReadOnlyList<PlatDto>>
+public class GetAllPlatQueryHandler(
+    IPlatRepository repository) : IRequestHandler<GetAllPlatQuery, IReadOnlyList<PlatDto>>
 {
-    private readonly IPlatRepository _repository ;
-
-    public GetAllPlatQueryHandler(IPlatRepository repo)
-    {
-        _repository = repo;
-    }
-
-
     public async Task<IReadOnlyList<PlatDto>> Handle(GetAllPlatQuery request, CancellationToken ct)
     {
-        var plats = await _repository.GetAllAsync(ct);
-        return plats.Select(i => new PlatDto(i.Id , i.Nom , i.Prix , i.Info)).ToList();
+        var plats = await repository.GetAllAsync(ct);
+        return plats.Select(i => new PlatDto(i.Id, i.Nom, i.Prix, i.Info)).ToList();
     }
 }

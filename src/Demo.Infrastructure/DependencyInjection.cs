@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<IIngredientRepository, IngredientRepository>();
         services.AddScoped<IPlatRepository, PlatRepository>();
         services.AddScoped<IRecetteRepository, RecetteRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;
     }

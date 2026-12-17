@@ -4,24 +4,18 @@ using MediatR;
 
 namespace Demo.Application.Recette.Queries.GetRecetteById;
 
-public class GetRecetteByIdQueryHandler : IRequestHandler<GetRecetteByIdQuery , RecetteDto?>
+public class GetRecetteByIdQueryHandler(
+    IRecetteRepository repository) : IRequestHandler<GetRecetteByIdQuery, RecetteDto?>
 {
-    private readonly IRecetteRepository _repository;
-
-    public GetRecetteByIdQueryHandler(IRecetteRepository repo)
+    public async Task<RecetteDto?> Handle(GetRecetteByIdQuery request, CancellationToken ct)
     {
-        _repository = repo;
-    }
+        var recette = await repository.GetByIdAsync(request.Id, ct);
 
-    public async Task<RecetteDto?> Handle(GetRecetteByIdQuery request , CancellationToken ct)
-    {
-        var recette = await _repository.GetByIdAsync(request.Id , ct);
-
-        if(recette is null)
+        if (recette is null)
         {
             return null;
         }
 
-        return new RecetteDto(recette.Id , recette.PlatId , recette.IngredientId , recette.Instruction);
+        return new RecetteDto(recette.Id, recette.PlatId, recette.IngredientId, recette.Instruction);
     }
 }

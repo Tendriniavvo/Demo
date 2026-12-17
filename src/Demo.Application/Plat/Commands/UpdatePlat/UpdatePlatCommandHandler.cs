@@ -4,25 +4,22 @@ using MediatR;
 
 namespace Demo.Application.Plat.Commands.UpdatePlat;
 
-public class UpdatePlatCommandHandler : IRequestHandler<UpdatePlatCommand , PlatDto?>
+public class UpdatePlatCommandHandler(
+    IPlatRepository repository,
+    IUnitOfWork uow) : IRequestHandler<UpdatePlatCommand, PlatDto?>
 {
-    private readonly IPlatRepository _repository;
-
-    public UpdatePlatCommandHandler(IPlatRepository repo)
-    {
-        _repository = repo ; 
-    }
-
     public async Task<PlatDto?> Handle(UpdatePlatCommand request, CancellationToken ct)
     {
-        var plat = await _repository.GetByIdAsync(request.Id , ct );
-        if(plat is null)
+        var plat = await repository.GetByIdAsync(request.Id, ct);
+        if (plat is null)
         {
             return null;
         }
-        plat.Update(request.Nom , request.Prix , request.Info);
-        await _repository.UpdateAsync(plat , ct);
-        
-        return new PlatDto(plat.Id , plat.Nom , plat.Prix , plat.Info);
+
+        plat.Update(request.Nom, request.Prix, request.Info);
+        await repository.UpdateAsync(plat, ct);
+        await uow.SaveChangesAsync(ct);
+
+        return new PlatDto(plat.Id, plat.Nom, plat.Prix, plat.Info);
     }
 }

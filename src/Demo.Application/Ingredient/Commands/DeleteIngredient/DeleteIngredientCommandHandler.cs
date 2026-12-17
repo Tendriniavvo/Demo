@@ -3,24 +3,20 @@ using MediatR;
 
 namespace Demo.Application.Ingredient.Commands.DeleteIngredient;
 
-public class DeleteIngredientCommandHandler : IRequestHandler<DeleteIngredientCommand, bool>
+public class DeleteIngredientCommandHandler(
+    IIngredientRepository repository,
+    IUnitOfWork uow) : IRequestHandler<DeleteIngredientCommand, bool>
 {
-    private readonly IIngredientRepository _repository;
-
-    public DeleteIngredientCommandHandler(IIngredientRepository repository)
-    {
-        _repository = repository;
-    }
-
     public async Task<bool> Handle(DeleteIngredientCommand request, CancellationToken cancellationToken)
     {
-        var ingredient = await _repository.GetByIdAsync(request.Id, cancellationToken);
+        var ingredient = await repository.GetByIdAsync(request.Id, cancellationToken);
         if (ingredient is null)
         {
             return false;
         }
 
-        await _repository.DeleteAsync(ingredient, cancellationToken);
+        await repository.DeleteAsync(ingredient, cancellationToken);
+        await uow.SaveChangesAsync(cancellationToken);
         return true;
     }
 }

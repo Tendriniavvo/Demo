@@ -30,18 +30,17 @@ public class IngredientRepository : IIngredientRepository
     public async Task AddAsync(Ingredient ingredient, CancellationToken ct = default)
     {
         await _context.Ingredients.AddAsync(ingredient, ct);
-        await _context.SaveChangesAsync(ct);
     }
 
-    public async Task UpdateAsync(Ingredient ingredient, CancellationToken ct = default)
+    public Task UpdateAsync(Ingredient ingredient, CancellationToken ct = default)
     {
         _context.Ingredients.Update(ingredient);
-        await _context.SaveChangesAsync(ct);
+        return Task.CompletedTask;
     }
 
-    public async Task DeleteAsync(Ingredient ingredient, CancellationToken ct = default)
+    public Task DeleteAsync(Ingredient ingredient, CancellationToken ct = default)
     {
         _context.Ingredients.Remove(ingredient);
-        await _context.SaveChangesAsync(ct);
+        return Task.CompletedTask;
     }
 }

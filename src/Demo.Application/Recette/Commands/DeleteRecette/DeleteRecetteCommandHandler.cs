@@ -4,24 +4,20 @@ using MediatR;
 
 namespace Demo.Application.Recette.Commands.DeleteRecette;
 
-public class DeleteRecetteCommandHandler : IRequestHandler<DeleteRecetteCommand, bool>
+public class DeleteRecetteCommandHandler(
+    IRecetteRepository repository,
+    IUnitOfWork uow) : IRequestHandler<DeleteRecetteCommand, bool>
 {
-    private readonly IRecetteRepository _repository;
-
-    public DeleteRecetteCommandHandler(IRecetteRepository repo)
-    {
-        _repository = repo ;
-    }
-
-
     public async Task<bool> Handle(DeleteRecetteCommand request, CancellationToken ct)
     {
-        var recette = await _repository.GetByIdAsync(request.Id, ct);
-        if(recette is null)
+        var recette = await repository.GetByIdAsync(request.Id, ct);
+        if (recette is null)
         {
             return false;
         }
-        await _repository.DeleteAsync(recette , ct);
+
+        await repository.DeleteAsync(recette, ct);
+        await uow.SaveChangesAsync(ct);
         return true;
     }
 }

@@ -3,18 +3,12 @@ using MediatR;
 
 namespace Demo.Application.Ingredient.Queries.GetIngredientById;
 
-public class GetIngredientByIdQueryHandler : IRequestHandler<GetIngredientByIdQuery, IngredientDto?>
+public class GetIngredientByIdQueryHandler(
+    IIngredientRepository repository) : IRequestHandler<GetIngredientByIdQuery, IngredientDto?>
 {
-    private readonly IIngredientRepository _repository;
-
-    public GetIngredientByIdQueryHandler(IIngredientRepository repository)
-    {
-        _repository = repository;
-    }
-
     public async Task<IngredientDto?> Handle(GetIngredientByIdQuery request, CancellationToken cancellationToken)
     {
-        var ingredient = await _repository.GetByIdAsync(request.Id, cancellationToken);
+        var ingredient = await repository.GetByIdAsync(request.Id, cancellationToken);
         if (ingredient is null)
         {
             return null;

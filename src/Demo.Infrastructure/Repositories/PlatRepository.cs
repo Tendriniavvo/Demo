@@ -1,6 +1,8 @@
 using Demo.Domain.Entity;
+using Demo.Domain.Common;
 using Demo.Domain.Interface;
 using Demo.Infrastructure.Persistence;
+using Demo.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
 
 
@@ -29,21 +31,27 @@ public class PlatRepository : IPlatRepository
 
     public async Task AddAsync(Plat plat, CancellationToken ct = default)
     {
-        await _context.Plats.AddAsync(plat , ct);
-        await _context.SaveChangesAsync(ct);
-
+        await _context.Plats.AddAsync(plat, ct);
     }
 
-    public async Task UpdateAsync(Plat plat, CancellationToken ct = default)
+    public Task UpdateAsync(Plat plat, CancellationToken ct = default)
     {
         _context.Plats.Update(plat);
-        await _context.SaveChangesAsync(ct);
+        return Task.CompletedTask;
     }
 
-    public async Task DeleteAsync(Plat plat, CancellationToken ct = default)
+    public Task DeleteAsync(Plat plat, CancellationToken ct = default)
     {
         _context.Plats.Remove(plat);
-        await _context.SaveChangesAsync(ct);
+        return Task.CompletedTask;
+    }
+
+    public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, CancellationToken ct = default)
+    {
+        return await _context.Plats
+            .AsNoTracking()
+            .AppliquerTri(parametres)
+            .ToListAsync(ct);
     }
 
 

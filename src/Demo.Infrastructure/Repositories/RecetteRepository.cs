@@ -26,21 +26,20 @@ public class RecetteRepository : IRecetteRepository
         return await _context.Recettes.AsNoTracking().ToListAsync(ct);
     }
 
-    public async Task AddAsync(Recette recette , CancellationToken ct = default)
+    public async Task AddAsync(Recette recette, CancellationToken ct = default)
     {
-        await _context.Recettes.AddAsync(recette , ct);
-        await _context.SaveChangesAsync(ct);
+        await _context.Recettes.AddAsync(recette, ct);
     }
 
-    public async Task UpdateAsync(Recette recette , CancellationToken ct = default)
+    public Task UpdateAsync(Recette recette, CancellationToken ct = default)
     {
         _context.Recettes.Update(recette);
-        await _context.SaveChangesAsync(ct);
+        return Task.CompletedTask;
     }
 
-    public async Task DeleteAsync(Recette recette , CancellationToken ct = default)
+    public Task DeleteAsync(Recette recette, CancellationToken ct = default)
     {
         _context.Recettes.Remove(recette);
-        await _context.SaveChangesAsync(ct);
+        return Task.CompletedTask;
     }
 }

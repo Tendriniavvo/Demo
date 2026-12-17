@@ -1,9 +1,11 @@
 using Demo.Application.Plat;
+using Demo.Domain.Common;
 using Demo.Application.Plat.Commands.CreatePlat;
 using Demo.Application.Plat.Commands.DeletePlat;
 using Demo.Application.Plat.Commands.UpdatePlat;
 using Demo.Application.Plat.Queries.GetAllPlats;
 using Demo.Application.Plat.Queries.GetPlatById;
+using Demo.Application.Plat.Queries.GetPlatTries;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,48 +13,48 @@ namespace Demo.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class PlatsController : ControllerBase
+public class PlatsController(IMediator mediator) : ControllerBase
 {
-    private readonly ISender _sender;
-
-    public PlatsController(ISender send)
-    {
-        _sender = send;
-    }
-
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<PlatDto>>> GetAll(CancellationToken ct)
     {
-        var result = await _sender.Send(new GetAllPlatQuery(), ct);
+        var result = await mediator.Send(new GetAllPlatQuery(), ct);
         return Ok(result);
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<PlatDto>> GetById(Guid id, CancellationToken ct)
     {
-        var result = await _sender.Send(new GetPlatByIdQuery(id), ct);
+        var result = await mediator.Send(new GetPlatByIdQuery(id), ct);
         return result is null ? NotFound() : Ok(result);
     }
 
     [HttpPost]
     public async Task<ActionResult<PlatDto>> Create([FromBody] CreatePlatCommand plat, CancellationToken ct)
     {
-        var created = await _sender.Send(plat, ct);
+        var created = await mediator.Send(plat, ct);
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<PlatDto>> Update(Guid id, [FromBody] UpdatePlatRequest request, CancellationToken ct)
     {
-        var updated = await _sender.Send(new UpdatePlatCommand(id, request.Nom, request.Prix, request.Info), ct);
+        var updated = await mediator.Send(new UpdatePlatCommand(id, request.Nom, request.Prix, request.Info), ct);
         return updated is null ? NotFound() : Ok(updated);
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        var deleted = await _sender.Send(new DeletePlatCommand(id), ct);
+        var deleted = await mediator.Send(new DeletePlatCommand(id), ct);
         return deleted ? NoContent() : NotFound();
+    }
+
+    [HttpGet("tries")]
+    public async Task<IActionResult> GetTries([FromQuery] TriParameters parametres, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetPlatTriesQuery { triParameters = parametres }, ct);
+        return Ok(result);
     }
 
 }

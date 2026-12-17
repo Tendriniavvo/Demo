@@ -13,7 +13,14 @@ Ce fichier regroupe :
 
 ## 1. Toutes les commandes nécessaires et leur rôle (depuis `D:\ITU\AllForOne\Demo`)
 
-### A. Initialisation du projet (création, références et packages)
+#### A. Initialisation du projet (création, références et packages)
+
+
+
+
+
+
+
 
 ```powershell
 dotnet new sln -n Demo
@@ -150,7 +157,7 @@ Demo.WebAPI
 | **Domain**         | Rien (C# pur)                                          | EF Core, PostgreSQL, MediatR, HTTP         | Contient les entités (`Ingredient`) et les interfaces (`IIngredientRepository`)           |
 | **Application**    | `Domain` + `MediatR`                               | EF Core, PostgreSQL, HTTP (`Controller`) | Contient les `Command` / `Query` + leurs `Handler` + les `DTO`                         |
 | **Infrastructure** | `Application` + `Domain` + `Npgsql EF Core`      | HTTP (`Controller`)                      | Implémente `IIngredientRepository`, configure `AppDbContext` et stocke les `Migrations` |
-| **WebAPI**         | `Application` + `Infrastructure` + `Swashbuckle` | Les détails SQL                           | Reçoit les requêtes HTTP, appelle `_sender.Send(...)` (MediatR) et expose Swagger          |
+| **WebAPI**         | `Application` + `Infrastructure` + `Swashbuckle` | Les détails SQL                           | Reçoit les requêtes HTTP, appelle `mediator.Send(...)` (MediatR) et expose Swagger          |
 
 ---
 
@@ -317,7 +324,7 @@ public record IngredientDto(Guid Id, string Nom, double Prix, string Type);
 - **Rôle** :
   - `CreateIngredientCommand` transporte les données envoyées par le client (`Nom`, `Prix`, `Type`).
   - `CreateIngredientCommandHandler.Handle(...)` crée l'entité `Ingredient` (`Domain`), demande à `IIngredientRepository.AddAsync(...)` de l'enregistrer, puis renvoie un `IngredientDto`.
-- **Appelé par** : `IngredientsController.Create(...)` via `_sender.Send(command)`.
+- **Appelé par** : `IngredientsController.Create(...)` via `mediator.Send(command)`.
 - **Appelle** : `new Ingredient(...)` (`Domain/Entity/Ingredient.cs`) et `_repository.AddAsync(...)` (`IIngredientRepository` -> exécuté par `Infrastructure/Repositories/IngredientRepository.cs`).
 
 ```csharp
@@ -712,8 +719,8 @@ public partial class InitialIngredient : Migration
 
 #### 5.1 `src/Demo.WebAPI/Controllers/IngredientsController.cs`
 
-- **Rôle** : Point d'entrée HTTP (`/api/ingredients`). Reçoit les appels de Swagger/clients, crée la `Command` ou `Query` correspondante et l'envoie à MediatR (`_sender.Send(...)`).
-- **Dépend de** : `MediatR` (`ISender`) et les `Command`/`Query`/`IngredientDto` de `Demo.Application`.
+- **Rôle** : Point d'entrée HTTP (`/api/ingredients`). Reçoit les appels de Swagger/clients, crée la `Command` ou `Query` correspondante et l'envoie à MediatR (`mediator.Send(...)`).
+- **Dépend de** : `MediatR` (`IMediator`) et les `Command`/`Query`/`IngredientDto` de `Demo.Application`.
 
 ```csharp
 using Demo.Application.Ingredient;
@@ -729,88 +736,46 @@ namespace Demo.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class IngredientsController : ControllerBase
+public class IngredientsController(IMediator mediator) : ControllerBase
 {
-    private readonly ISender _sender;
-
-    public IngredientsController(ISender sender)
-    {
-        _sender = sender;
-    }
-
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<IngredientDto>>> GetAll(CancellationToken ct)
     {
-        var result = await _sender.Send(new GetAllIngredientsQuery(), ct);
+        var result = await mediator.Send(new GetAllIngredientsQuery(), ct);
         return Ok(result);
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<IngredientDto>> GetById(Guid id, CancellationToken ct)
     {
-        var result = await _sender.Send(new GetIngredientByIdQuery(id), ct);
+        var result = await mediator.Send(new GetIngredientByIdQuery(id), ct);
         return result is null ? NotFound() : Ok(result);
     }
 
     [HttpPost]
     public async Task<ActionResult<IngredientDto>> Create([FromBody] CreateIngredientCommand command, CancellationToken ct)
     {
-        var created = await _sender.Send(command, ct);
+        var created = await mediator.Send(command, ct);
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<IngredientDto>> Update(Guid id, [FromBody] UpdateIngredientRequest request, CancellationToken ct)
     {
-        var updated = await _sender.Send(new UpdateIngredientCommand(id, request.Nom, request.Prix, request.Type), ct);
+        var updated = await mediator.Send(new UpdateIngredientCommand(id, request.Nom, request.Prix, request.Type), ct);
         return updated is null ? NotFound() : Ok(updated);
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        var deleted = await _sender.Send(new DeleteIngredientCommand(id), ct);
+        var deleted = await mediator.Send(new DeleteIngredientCommand(id), ct);
         return deleted ? NoContent() : NotFound();
     }
 }
 
 public record UpdateIngredientRequest(string Nom, double Prix, string Type);
 ```
-
-#### 5.2 `src/Demo.WebAPI/Program.cs`
-
-- **Rôle** : Démarre l'application, branche les services (`Controllers`, `Swagger`, `AddApplication()`, `AddInfrastructure(...)`) et active Swagger en mode développement.
-
-```csharp
-using Demo.Application;
-using Demo.Infrastructure;
-
-var builder = WebApplication.CreateBuilder(args);
-
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
-
-var app = builder.Build();
-
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
-
-app.UseHttpsRedirection();
-app.MapControllers();
-app.Run();
-```
-
-#### 5.3 `src/Demo.WebAPI/appsettings.json` & `Properties/launchSettings.json`
-
-- `appsettings.json` : Contient la chaîne de connexion `DefaultConnection` (`Host=localhost;Port=5432;Database=DemoDb;Username=postgres;Password=postgres`) lue par `Infrastructure/DependencyInjection.cs`.
-- `Properties/launchSettings.json` : Définit les ports locaux (`http://localhost:5112` et `https://localhost:7095`) et `ASPNETCORE_ENVIRONMENT=Development` (ce qui active Swagger).
 
 #### 5.2 `src/Demo.WebAPI/Program.cs`
 
@@ -862,4 +827,138 @@ app.Run();
    dotnet ef database update --project src/Demo.Infrastructure --startup-project src/Demo.WebAPI
    ```
 4. **Application** : Créer `PlatDto`, `Commands/` (`CreatePlat`, `UpdatePlat`, `DeletePlat`) et `Queries/` (`GetAllPlats`, `GetPlatById`) avec leurs `Handler`.
-5. **WebAPI** : Créer `PlatsController.cs` qui injecte `ISender` et appelle `_sender.Send(...)`.
+5. **WebAPI** : Créer `PlatsController.cs` qui injecte `IMediator` et appelle `mediator.Send(...)`.
+
+---
+
+## 5. Glossaire : explication de `CancellationToken`, `.AsNoTracking()` et de toutes les fonctions utilisées
+
+### A. Asynchrone & Annulation
+
+#### `CancellationToken ct = default`
+- **C'est quoi ?** Un « signal d'annulation » propagé du contrôleur HTTP jusqu'à PostgreSQL.
+- **À quoi ça sert ?** Si l'utilisateur ferme son navigateur ou annule une requête longue, ASP.NET Core déclenche le `CancellationToken`, ce qui permet à EF Core d'annuler la requête SQL en cours au lieu de gaspiller du CPU et des connexions.
+- **`= default`** : rend le paramètre optionnel (si l'appelant ne fournit pas de token, C# passe `CancellationToken.None`).
+
+#### `async` / `await` / `Task` / `Task<T>`
+- **`Task`** : représente une opération asynchrone qui ne renvoie pas de valeur (équivalent asynchrone de `void`).
+- **`Task<T>`** : représente une opération asynchrone qui renverra une valeur de type `T` (ex. `Task<Plat?>`, `Task<bool>`).
+- **`async`** : autorise l'utilisation de `await` dans la méthode.
+- **`await`** : attend la fin de l'opération (ex. requête PostgreSQL) **sans bloquer le thread** du serveur web.
+
+#### `Task.CompletedTask`
+- **C'est quoi ?** Une `Task` déjà terminée.
+- **Pourquoi l'utiliser dans `UpdateAsync` / `DeleteAsync` ?** Parce que `_context.Plats.Update(...)` et `.Remove(...)` sont synchrones en mémoire (ils marquent juste l'entité comme modifiée/supprimée avant `UnitOfWork.SaveChangesAsync`), mais l'interface demande un retour `Task`.
+
+---
+
+### B. Entity Framework Core (Repositories & `AppDbContext`)
+
+#### `.AsNoTracking()`
+- **C'est quoi ?** Une option EF Core utilisée en lecture (`GetAllAsync`).
+- **À quoi ça sert ?** Normalement, EF Core garde en mémoire une copie (« tracking ») de chaque objet lu pour détecter d'éventuelles modifications avant `SaveChangesAsync()`.
+- **Pourquoi l'ajouter sur `GetAllAsync` ?** Quand on veut seulement **afficher** une liste (sans la modifier), `.AsNoTracking()` désactive ce suivi : c'est **plus rapide** et consomme **moins de mémoire**.
+- **Attention** : On ne met **pas** `.AsNoTracking()` dans `GetByIdAsync` si cet objet va ensuite être modifié (`Update`) ou supprimé (`Delete`).
+
+#### `.FirstOrDefaultAsync(i => i.Id == id, ct)`
+- Exécute un `SELECT ... LIMIT 1` en base pour trouver le premier élément correspondant à la condition. Retourne `null` s'il n'existe pas.
+
+#### `.ToListAsync(ct)`
+- Exécute réellement la requête SQL sur PostgreSQL et matérialise toutes les lignes dans une `List<T>`.
+
+#### `.OrderBy(i => i.Nom)`
+- Ajoute un `ORDER BY nom` à la requête SQL pour trier les résultats par ordre alphabétique.
+
+#### `.AddAsync(entity, ct)` / `.Update(entity)` / `.Remove(entity)`
+- **`.AddAsync(...)`** : indique à EF Core d'insérer (`INSERT`) cette nouvelle entité lors du prochain `SaveChangesAsync`.
+- **`.Update(...)`** : indique à EF Core de mettre à jour (`UPDATE`) cette entité lors du prochain `SaveChangesAsync`.
+- **`.Remove(...)`** : indique à EF Core de supprimer (`DELETE`) cette entité lors du prochain `SaveChangesAsync`.
+
+#### `SaveChangesAsync(ct)` (dans `UnitOfWork`)
+- C'est la méthode qui **envoie réellement** tous les `INSERT`, `UPDATE` et `DELETE` en attente vers PostgreSQL dans une transaction. Si tout réussit, elle retourne le nombre de lignes modifiées (`Task<int>`).
+
+#### `DbSet<T>` (`public DbSet<Ingredient> Ingredients => Set<Ingredient>();`)
+- Représente une table dans `AppDbContext` et permet de faire des requêtes LINQ dessus (`_context.Ingredients...`).
+
+#### `OnModelCreating` & Fluent API (`ToTable`, `HasKey`, `Property`, `HasColumnName`, `HasMaxLength`, `IsRequired`)
+- **`ToTable("ingredient")`** : fixe le nom exact de la table PostgreSQL.
+- **`HasKey(i => i.Id)`** : définit la clé primaire (`PRIMARY KEY`).
+- **`HasColumnName("nom")`** : fixe le nom exact de la colonne en base.
+- **`HasMaxLength(255)`** : limite la taille en base (`VARCHAR(255)`).
+- **`IsRequired()`** : rend la colonne `NOT NULL`.
+
+---
+
+### C. C# moderne, LINQ & Validation
+
+#### Constructeur primaire (`public class XxxHandler(IRepo repo, IUnitOfWork uow) : IRequestHandler<...>`)
+- Syntaxe C# 12+ qui remplace le champ `private readonly` + le constructeur classique : les dépendances sont écrites directement après le nom de la classe et utilisables dans toutes les méthodes du handler.
+
+#### `public class` vs `public record` vs `public sealed record`
+
+| Type | Modifiable ? | Héritable ? | Égalité | Où l'utiliser dans le projet |
+| :--- | :--- | :--- | :--- | :--- |
+| **`public class`** | Oui (méthodes comme `Update(...)`) | Oui | Par référence (adresse mémoire) | **Entités** (`Ingredient`, `Plat`, `Recette`), **Handlers**, **Repositories**, **Controllers** |
+| **`public record`** | Non (immuable par défaut via `init`) | Oui | Par valeur (contenu des propriétés) | **DTOs**, **Commands**, **Queries** |
+| **`public sealed record`** | Non (immuable par défaut via `init`) | **Non** (`sealed` interdit l'héritage) | Par valeur | **DTOs**, **Commands**, **Queries** (recommandé pour les messages CQRS) |
+
+- **Pourquoi pas `public class` pour les Commands, Queries et DTOs ?**
+  - Avec `public class`, il faut écrire plus de code (constructeur + propriétés), l'objet est souvent modifiable par erreur en cours de traitement, et `a == b` compare les adresses mémoire au lieu des données.
+  - Un `record` tient en **1 seule ligne** (`public record IngredientDto(Guid Id, string Nom, double Prix, string Type);`), garantit l'**immuabilité** (personne ne peut altérer la commande entre le Controller et le Handler) et génère automatiquement `Equals`, `GetHashCode` et `ToString`.
+  - À l'inverse, on **garde `public class` pour les Entités** (`Domain/Entity`) car EF Core a besoin de suivre l'objet en mémoire et de pouvoir modifier son état via `Update(...)`.
+
+- **Pourquoi ajouter `sealed` (`public sealed record`) plutôt que `public record` ?**
+  1. **Éviter l'héritage sur un message CQRS** : une `Command` ou une `Query` doit être un message exact et fermé pour MediatR (si quelqu'un hérite d'une `Command`, le routage MediatR et la comparaison d'égalité entre parent/enfant deviennent ambigus).
+  2. **Performance (.NET JIT)** : comme `sealed` garantit qu'il n'existe aucune sous-classe, le compilateur .NET (JIT) peut optimiser les appels de méthodes (`Equals`, `GetHashCode`, `ToString`, dispatch) sans vérification virtuelle.
+  3. **Intention claire** : indique immédiatement aux autres développeurs que ce DTO / cette requête est un modèle final qu'on ne doit pas étendre par héritage.
+
+*(Note : dans ce projet, les fichiers utilisent actuellement `public record` ; vous pouvez ajouter `sealed` devant chacun — ex. `public sealed record CreateIngredientCommand(...)` — sans rien changer d'autre.)*
+
+#### `IReadOnlyList<T>`
+- Interface indiquant une liste qu'on peut lire/parcourir (`foreach`, `.Count`, `[index]`), mais qu'on ne doit pas modifier (pas d'`.Add()` ou `.Remove()`).
+
+#### `.Select(i => new IngredientDto(...)).ToList()`
+- **`.Select(...)`** (LINQ) transforme chaque entité `Ingredient` en `IngredientDto` (projection).
+- **`.ToList()`** exécute cette transformation en mémoire pour produire la liste finale.
+
+#### `Guid.NewGuid()`
+- Génère un identifiant unique universel (UUID v4) en C# lors de la création de l'entité.
+
+#### `ArgumentException.ThrowIfNullOrWhiteSpace(nom)` & `ArgumentOutOfRangeException.ThrowIfNegative(prix)`
+- Méthodes de garde intégrées à .NET : lèvent immédiatement une exception si `nom` est `null`/vide/espaces ou si `prix < 0`, garantissant qu'aucune entité invalide n'existe en mémoire.
+
+#### `is null` et `?` (`PlatDto?`)
+- **`?`** indique que la valeur peut être `null` (ex. quand un `GetById` ou `Update` ne trouve pas l'élément en base).
+- **`is null`** est la façon recommandée et sûre en C# moderne de tester la nullité.
+
+---
+
+### D. MediatR (CQRS)
+
+#### `IRequest<TResponse>`
+- Marque un `record` comme une requête MediatR (`Command` ou `Query`) qui attend une réponse de type `TResponse` (ex. `IRequest<IngredientDto>`, `IRequest<bool>`).
+
+#### `IRequestHandler<TRequest, TResponse>`
+- Interface implémentée par le handler qui traite `TRequest` et renvoie `Task<TResponse>` via sa méthode `Handle(...)`.
+
+#### `IMediator` et `mediator.Send(request, ct)`
+- `IMediator` est le médiateur injecté dans le contrôleur. `mediator.Send(...)` trouve automatiquement le handler correspondant à la `Command` ou `Query` et exécute `Handle(...)`.
+
+---
+
+### E. ASP.NET Core WebAPI & Injection de Dépendances
+
+#### `AddScoped<IInterface, Implementation>()`
+- Enregistre un service dans le conteneur d'injection de dépendances avec une durée de vie **par requête HTTP** (`Scoped`) : une même instance de `AppDbContext` / `UnitOfWork` / Repository est partagée pendant toute la durée d'une requête HTTP, puis libérée à la fin.
+
+#### Attributs de contrôleur (`[ApiController]`, `[Route]`, `[HttpGet]`, `[HttpPost]`, `[HttpPut]`, `[HttpDelete]`, `[FromBody]`)
+- **`[ApiController]`** : active les comportements automatiques d'API (validation du modèle, réponses 400 automatiques, binding JSON).
+- **`[Route("api/[controller]")]`** : génère l'URL à partir du nom du contrôleur (`IngredientsController` -> `/api/ingredients`).
+- **`[HttpGet]`, `[HttpGet("{id:guid}")]`, `[HttpPost]`, `[HttpPut("{id:guid}")]`, `[HttpDelete("{id:guid}")]`** : associent chaque méthode C# à un verbe HTTP et contraignent `{id:guid}` à être un `Guid` valide.
+- **`[FromBody]`** : lit le JSON envoyé dans le corps de la requête HTTP et le convertit en objet C#.
+
+#### Réponses HTTP (`Ok`, `CreatedAtAction`, `NoContent`, `NotFound`)
+- **`Ok(result)`** -> `200 OK` avec les données JSON.
+- **`CreatedAtAction(nameof(GetById), new { id = created.Id }, created)`** -> `201 Created` avec l'objet créé et l'en-tête `Location` pointant vers son URL `GET`.
+- **`NoContent()`** -> `204 No Content` (succès d'une suppression sans corps de réponse).
+- **`NotFound()`** -> `404 Not Found` (quand l'ID demandé n'existe pas).
