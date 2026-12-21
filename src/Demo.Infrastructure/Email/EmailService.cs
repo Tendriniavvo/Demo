@@ -1,18 +1,25 @@
+using System.Net;
+using System.Net.Mail;
 using Demo.Application.Security;
-using Microsoft.Extensions.Logging;
 
 namespace Demo.Infrastructure.Email;
 
-public class EmailService(ILogger<EmailService> logger) : IEmailService
+public class EmailService(EmailSettings settings) : IEmailService
 {
-    public Task SendPasswordResetEmailAsync(string email, string temporaryPassword, CancellationToken ct = default)
+    public async Task SendPasswordResetEmailAsync(string email, string temporaryPassword, CancellationToken ct = default)
     {
-        // TODO: Remplacer par un vrai fournisseur SMTP / SendGrid en production.
-        logger.LogInformation(
-            "Mot de passe temporaire généré pour {Email} : {TemporaryPassword}",
-            email,
-            temporaryPassword);
+        using var client = new SmtpClient(settings.Host, settings.Port)
+        {
+            EnableSsl = true,
+            Credentials = new NetworkCredential(settings.Username, settings.AppPassword.Replace(" ", ""))
+        };
 
-        return Task.CompletedTask;
+        using var message = new MailMessage(
+            settings.Username,
+            email,
+            "Code de vérification",
+            $"Votre mot de passe temporaire est : {temporaryPassword}");
+
+        await client.SendMailAsync(message, ct);
     }
 }

@@ -17,6 +17,7 @@ public class ForgotPasswordCommandHandler(
         if (user is null)
         {
             return Unit.Value;
+            Console.WriteLine($">>>>>>>>>>>Aucun utilisateur trouvé avec l'email '{request.Email}'.<<<<<<<<<<<<<<<<<<");
         }
 
         var temporaryPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(6));

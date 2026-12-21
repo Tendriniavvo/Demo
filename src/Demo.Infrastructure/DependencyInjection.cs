@@ -31,6 +31,17 @@ public static class DependencyInjection
         };
         services.AddSingleton(jwtSettings);
 
+        var emailSection = configuration.GetSection("EmailSettings");
+        var emailSettings = new EmailSettings
+        {
+            Host = emailSection["Host"] ?? "smtp.gmail.com",
+            Port = int.TryParse(emailSection["Port"], out var port) ? port : 587,
+            Username = emailSection["Username"] ?? string.Empty,
+            AppPassword = emailSection["AppPassword"] ?? string.Empty,
+            FromName = emailSection["FromName"] ?? "Demo API"
+        };
+        services.AddSingleton(emailSettings);
+
         services.AddScoped<IIngredientRepository, IngredientRepository>();
         services.AddScoped<IPlatRepository, PlatRepository>();
         services.AddScoped<IRecetteRepository, RecetteRepository>();
