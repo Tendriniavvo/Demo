@@ -95,5 +95,32 @@ public class AppDbContext : DbContext
 
 
         });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.ToTable("user");
+            entity.HasKey(u => u.Id);
+            entity.Property(u => u.Id)
+                .HasColumnName("id");
+            entity.Property(u => u.Nom)
+                .HasColumnName("nom")
+                .HasMaxLength(255)
+                .IsRequired();
+            entity.Property(u => u.Prenom)
+                .HasColumnName("prenom")
+                .HasMaxLength(255)
+                .IsRequired();
+            entity.Property(u => u.Email)
+                .HasColumnName("email")
+                .HasMaxLength(255)
+                .IsRequired();
+            entity.Property(u => u.HashPassword)
+                .HasColumnName("hash_password")
+                .IsRequired();
+            entity.Property(u => u.Role)
+                .HasColumnName("role")
+                .HasMaxLength(50)
+                .IsRequired();
+        });
     }
 }
