@@ -52,7 +52,7 @@ public class UsersController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordCommand command, CancellationToken ct)
     {
         await mediator.Send(command, ct);
-        return Ok(new { Message = "Si cet email existe, un lien/token de réinitialisation a été envoyé." });
+        return Ok(new { Message = "Si cet email existe, un mot de passe temporaire a été envoyé." });
     }
 
     [HttpPost("reset-password")]

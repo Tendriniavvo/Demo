@@ -5,10 +5,7 @@ using UserEntity = Demo.Domain.Entity.User;
 
 namespace Demo.Application.Features.User.RegisterUser;
 
-public class RegisterUserCommandHandler(
-    IUserRepository repository,
-    IPasswordHasher passwordHasher,
-    IUnitOfWork uow) : IRequestHandler<RegisterUserCommand, Guid>
+public class RegisterUserCommandHandler(IUserRepository repository, IPasswordHasher passwordHasher, IUnitOfWork uow) : IRequestHandler<RegisterUserCommand, Guid>
 {
     public async Task<Guid> Handle(RegisterUserCommand request, CancellationToken ct)
     {

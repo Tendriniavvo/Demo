@@ -1,6 +1,9 @@
+i
+
 # Documentation des dépendances entre couches (`Demo`)
 
 Ce document détaille **qui dépend de qui** dans l'architecture **Clean Architecture + CQRS** du projet `Demo` :
+
 - au niveau de la **compilation** (`ProjectReference` dans les `.csproj` et packages NuGet) ;
 - au niveau de l'**exécution** (Injection de Dépendances dans `Program.cs` et `DependencyInjection.cs`).
 
@@ -30,25 +33,26 @@ Demo.WebAPI
  └──▶ Demo.Infrastructure ──▶ Demo.Application ──▶ Demo.Domain
 ```
 
-> **Principe clé :** Les flèches pointent **toujours vers le centre (`Demo.Domain`)**.  
+> **Principe clé :** Les flèches pointent **toujours vers le centre (`Demo.Domain`)**.
 > `Demo.Domain` ne dépend de **personne**.
 
 ---
 
 ## 2. Tableau récapitulatif par couche
 
-| Couche | Dépendances Projets (`.csproj`) | Packages NuGet | Qui dépend d'elle ? | Ce qu'elle n'a PAS le droit d'utiliser |
-| :--- | :--- | :--- | :--- | :--- |
-| **`Demo.Domain`** | *Aucune* | *Aucun* | `Application`, `Infrastructure`, `WebAPI` | EF Core, Npgsql, MediatR, ASP.NET Core |
-| **`Demo.Application`** | `Demo.Domain` | `MediatR` (`12.4.1`) | `Infrastructure`, `WebAPI` | EF Core, Npgsql, `AppDbContext`, Controllers HTTP |
-| **`Demo.Infrastructure`** | `Demo.Application` *(+ `Domain` en transitif)* | `Npgsql.EntityFrameworkCore.PostgreSQL` (`10.0.0`) | `WebAPI` | Controllers HTTP, MediatR handlers |
-| **`Demo.WebAPI`** | `Demo.Application`, `Demo.Infrastructure` | `Microsoft.AspNetCore.OpenApi` (`11.0.0`), `Microsoft.EntityFrameworkCore.Design` (`10.0.0`), `Swashbuckle.AspNetCore` (`11.0.1`) | *Point d'entrée* | Accès direct à `AppDbContext` dans les Controllers |
+| Couche                            | Dépendances Projets (`.csproj`)                   | Packages NuGet                                                                                                                                | Qui dépend d'elle ?                            | Ce qu'elle n'a PAS le droit d'utiliser                 |
+| :-------------------------------- | :--------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------- | :----------------------------------------------------- |
+| **`Demo.Domain`**         | *Aucune*                                           | *Aucun*                                                                                                                                     | `Application`, `Infrastructure`, `WebAPI` | EF Core, Npgsql, MediatR, ASP.NET Core                 |
+| **`Demo.Application`**    | `Demo.Domain`                                      | `MediatR` (`12.4.1`)                                                                                                                      | `Infrastructure`, `WebAPI`                  | EF Core, Npgsql, `AppDbContext`, Controllers HTTP    |
+| **`Demo.Infrastructure`** | `Demo.Application` *(+ `Domain` en transitif)* | `Npgsql.EntityFrameworkCore.PostgreSQL` (`10.0.0`)                                                                                        | `WebAPI`                                      | Controllers HTTP, MediatR handlers                     |
+| **`Demo.WebAPI`**         | `Demo.Application`, `Demo.Infrastructure`        | `Microsoft.AspNetCore.OpenApi` (`11.0.0`), `Microsoft.EntityFrameworkCore.Design` (`10.0.0`), `Swashbuckle.AspNetCore` (`11.0.1`) | *Point d'entrée*                             | Accès direct à `AppDbContext` dans les Controllers |
 
 ---
 
 ## 3. Détail couche par couche
 
 ### 3.1 `Demo.Domain` (`src/Demo.Domain/Demo.Domain.csproj`)
+
 - **Références projets :** Aucune.
 - **Packages NuGet :** Aucun.
 - **Ce qu'elle contient :**
@@ -63,6 +67,7 @@ Demo.WebAPI
 ---
 
 ### 3.2 `Demo.Application` (`src/Demo.Application/Demo.Application.csproj`)
+
 - **Références projets :**
   - `..\Demo.Domain\Demo.Domain.csproj`
 - **Packages NuGet :**
@@ -77,11 +82,13 @@ Demo.WebAPI
     services.AddMediatR(cfg =>
         cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
     ```
+
     Enregistre automatiquement tous les `IRequestHandler<,>` de `Demo.Application`.
 
 ---
 
 ### 3.3 `Demo.Infrastructure` (`src/Demo.Infrastructure/Demo.Infrastructure.csproj`)
+
 - **Références projets :**
   - `..\Demo.Application\Demo.Application.csproj` *(donne aussi accès à `Demo.Domain`)*
 - **Packages NuGet :**
@@ -105,6 +112,7 @@ Demo.WebAPI
 ---
 
 ### 3.4 `Demo.WebAPI` (`src/Demo.WebAPI/Demo.WebAPI.csproj`)
+
 - **Références projets :**
   - `..\Demo.Application\Demo.Application.csproj`
   - `..\Demo.Infrastructure\Demo.Infrastructure.csproj`

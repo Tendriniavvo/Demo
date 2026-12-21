@@ -11,11 +11,15 @@ public class ResetPasswordCommandHandler(
 {
     public async Task<Unit> Handle(ResetPasswordCommand request, CancellationToken ct)
     {
-        var user = await repository.GetByResetTokenAsync(request.Token, ct);
+        var user = await repository.GetByEmailAsync(request.Email, ct);
 
-        if (user is null || user.ResetPasswordTokenExpiry is null || user.ResetPasswordTokenExpiry < DateTime.UtcNow)
+        if (user is null)
         {
-            throw new InvalidOperationException("Token de réinitialisation invalide ou expiré.");
+            throw new InvalidOperationException("Utilisateur introuvable.");
+        }
+        if(string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 8)
+        {
+            throw new InvalidOperationException("Le mot de passe doit contenir au moins 8 caractères.");
         }
 
         var newHash = passwordHasher.Hash(request.NewPassword);

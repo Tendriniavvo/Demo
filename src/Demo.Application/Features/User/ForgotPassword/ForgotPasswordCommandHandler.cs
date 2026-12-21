@@ -7,11 +7,10 @@ namespace Demo.Application.Features.User.ForgotPassword;
 
 public class ForgotPasswordCommandHandler(
     IUserRepository repository,
+    IPasswordHasher passwordHasher,
     IEmailService emailService,
     IUnitOfWork uow) : IRequestHandler<ForgotPasswordCommand, Unit>
 {
-    private const int TokenExpirationMinutes = 30;
-
     public async Task<Unit> Handle(ForgotPasswordCommand request, CancellationToken ct)
     {
         var user = await repository.GetByEmailAsync(request.Email, ct);
@@ -20,14 +19,14 @@ public class ForgotPasswordCommandHandler(
             return Unit.Value;
         }
 
-        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var expiryUtc = DateTime.UtcNow.AddMinutes(TokenExpirationMinutes);
+        var temporaryPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(6));
+        var newHash = passwordHasher.Hash(temporaryPassword);
 
-        user.SetPasswordResetToken(token, expiryUtc);
+        user.ResetPassword(newHash);
         await repository.UpdateAsync(user, ct);
         await uow.SaveChangesAsync(ct);
 
-        await emailService.SendPasswordResetEmailAsync(user.Email, token, ct);
+        await emailService.SendPasswordResetEmailAsync(user.Email, temporaryPassword, ct);
 
         return Unit.Value;
     }

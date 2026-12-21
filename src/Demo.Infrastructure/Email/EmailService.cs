@@ -5,13 +5,13 @@ namespace Demo.Infrastructure.Email;
 
 public class EmailService(ILogger<EmailService> logger) : IEmailService
 {
-    public Task SendPasswordResetEmailAsync(string email, string resetToken, CancellationToken ct = default)
+    public Task SendPasswordResetEmailAsync(string email, string temporaryPassword, CancellationToken ct = default)
     {
         // TODO: Remplacer par un vrai fournisseur SMTP / SendGrid en production.
         logger.LogInformation(
-            "Demande de réinitialisation de mot de passe pour {Email}. Token : {ResetToken}",
+            "Mot de passe temporaire généré pour {Email} : {TemporaryPassword}",
             email,
-            resetToken);
+            temporaryPassword);
 
         return Task.CompletedTask;
     }

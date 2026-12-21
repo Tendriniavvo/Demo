@@ -124,11 +124,6 @@ public class AppDbContext : DbContext
                 .HasColumnName("role")
                 .HasMaxLength(50)
                 .IsRequired();
-            entity.Property(u => u.ResetPasswordToken)
-                .HasColumnName("reset_password_token")
-                .HasMaxLength(128);
-            entity.Property(u => u.ResetPasswordTokenExpiry)
-                .HasColumnName("reset_password_token_expiry");
         });
     }
 }

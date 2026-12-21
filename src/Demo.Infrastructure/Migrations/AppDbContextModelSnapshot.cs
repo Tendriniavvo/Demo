@@ -138,15 +138,6 @@ namespace Demo.Infrastructure.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("prenom");
 
-                    b.Property<string>("ResetPasswordToken")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("reset_password_token");
-
-                    b.Property<DateTime?>("ResetPasswordTokenExpiry")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("reset_password_token_expiry");
-
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(50)
