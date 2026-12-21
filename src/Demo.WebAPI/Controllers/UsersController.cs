@@ -1,5 +1,7 @@
 using Demo.Application.User.AuthenticateUser;
+using Demo.Application.User.ForgotPassword;
 using Demo.Application.User.RegisterUser;
+using Demo.Application.User.ResetPassword;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -34,6 +36,27 @@ public class UsersController(IMediator mediator) : ControllerBase
         catch (UnauthorizedAccessException ex)
         {
             return Unauthorized(new { Message = ex.Message });
+        }
+    }
+
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordCommand command, CancellationToken ct)
+    {
+        await mediator.Send(command, ct);
+        return Ok(new { Message = "Si cet email existe, un lien/token de réinitialisation a été envoyé." });
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordCommand command, CancellationToken ct)
+    {
+        try
+        {
+            await mediator.Send(command, ct);
+            return Ok(new { Message = "Mot de passe réinitialisé avec succès." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
         }
     }
 }

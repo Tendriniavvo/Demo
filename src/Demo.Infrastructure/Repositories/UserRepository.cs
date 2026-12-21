@@ -12,8 +12,19 @@ public class UserRepository(AppDbContext context) : IUserRepository
         return await context.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
     }
 
+    public async Task<User?> GetByResetTokenAsync(string token, CancellationToken ct = default)
+    {
+        return await context.Users.FirstOrDefaultAsync(u => u.ResetPasswordToken == token, ct);
+    }
+
     public async Task AddAsync(User user, CancellationToken ct = default)
     {
         await context.Users.AddAsync(user, ct);
+    }
+
+    public Task UpdateAsync(User user, CancellationToken ct = default)
+    {
+        context.Users.Update(user);
+        return Task.CompletedTask;
     }
 }

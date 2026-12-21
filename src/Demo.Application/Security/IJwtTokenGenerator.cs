@@ -1,8 +1,8 @@
-using Demo.Domain.Entity;
+using UserEntity = Demo.Domain.Entity.User;
 
 namespace Demo.Application.Security;
 
 public interface IJwtTokenGenerator
 {
-    string GenerateToken(User user);
+    string GenerateToken(UserEntity user);
 }

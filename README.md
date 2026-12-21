@@ -15,13 +15,6 @@ Ce fichier regroupe :
 
 #### A. Initialisation du projet (création, références et packages)
 
-
-
-
-
-
-
-
 ```powershell
 dotnet new sln -n Demo
 ```
@@ -157,7 +150,7 @@ Demo.WebAPI
 | **Domain**         | Rien (C# pur)                                          | EF Core, PostgreSQL, MediatR, HTTP         | Contient les entités (`Ingredient`) et les interfaces (`IIngredientRepository`)           |
 | **Application**    | `Domain` + `MediatR`                               | EF Core, PostgreSQL, HTTP (`Controller`) | Contient les `Command` / `Query` + leurs `Handler` + les `DTO`                         |
 | **Infrastructure** | `Application` + `Domain` + `Npgsql EF Core`      | HTTP (`Controller`)                      | Implémente `IIngredientRepository`, configure `AppDbContext` et stocke les `Migrations` |
-| **WebAPI**         | `Application` + `Infrastructure` + `Swashbuckle` | Les détails SQL                           | Reçoit les requêtes HTTP, appelle `mediator.Send(...)` (MediatR) et expose Swagger          |
+| **WebAPI**         | `Application` + `Infrastructure` + `Swashbuckle` | Les détails SQL                           | Reçoit les requêtes HTTP, appelle `mediator.Send(...)` (MediatR) et expose Swagger         |
 
 ---
 
@@ -836,17 +829,20 @@ app.Run();
 ### A. Asynchrone & Annulation
 
 #### `CancellationToken ct = default`
+
 - **C'est quoi ?** Un « signal d'annulation » propagé du contrôleur HTTP jusqu'à PostgreSQL.
 - **À quoi ça sert ?** Si l'utilisateur ferme son navigateur ou annule une requête longue, ASP.NET Core déclenche le `CancellationToken`, ce qui permet à EF Core d'annuler la requête SQL en cours au lieu de gaspiller du CPU et des connexions.
 - **`= default`** : rend le paramètre optionnel (si l'appelant ne fournit pas de token, C# passe `CancellationToken.None`).
 
 #### `async` / `await` / `Task` / `Task<T>`
+
 - **`Task`** : représente une opération asynchrone qui ne renvoie pas de valeur (équivalent asynchrone de `void`).
 - **`Task<T>`** : représente une opération asynchrone qui renverra une valeur de type `T` (ex. `Task<Plat?>`, `Task<bool>`).
 - **`async`** : autorise l'utilisation de `await` dans la méthode.
 - **`await`** : attend la fin de l'opération (ex. requête PostgreSQL) **sans bloquer le thread** du serveur web.
 
 #### `Task.CompletedTask`
+
 - **C'est quoi ?** Une `Task` déjà terminée.
 - **Pourquoi l'utiliser dans `UpdateAsync` / `DeleteAsync` ?** Parce que `_context.Plats.Update(...)` et `.Remove(...)` sont synchrones en mémoire (ils marquent juste l'entité comme modifiée/supprimée avant `UnitOfWork.SaveChangesAsync`), mais l'interface demande un retour `Task`.
 
@@ -855,32 +851,40 @@ app.Run();
 ### B. Entity Framework Core (Repositories & `AppDbContext`)
 
 #### `.AsNoTracking()`
+
 - **C'est quoi ?** Une option EF Core utilisée en lecture (`GetAllAsync`).
 - **À quoi ça sert ?** Normalement, EF Core garde en mémoire une copie (« tracking ») de chaque objet lu pour détecter d'éventuelles modifications avant `SaveChangesAsync()`.
 - **Pourquoi l'ajouter sur `GetAllAsync` ?** Quand on veut seulement **afficher** une liste (sans la modifier), `.AsNoTracking()` désactive ce suivi : c'est **plus rapide** et consomme **moins de mémoire**.
 - **Attention** : On ne met **pas** `.AsNoTracking()` dans `GetByIdAsync` si cet objet va ensuite être modifié (`Update`) ou supprimé (`Delete`).
 
 #### `.FirstOrDefaultAsync(i => i.Id == id, ct)`
+
 - Exécute un `SELECT ... LIMIT 1` en base pour trouver le premier élément correspondant à la condition. Retourne `null` s'il n'existe pas.
 
 #### `.ToListAsync(ct)`
+
 - Exécute réellement la requête SQL sur PostgreSQL et matérialise toutes les lignes dans une `List<T>`.
 
 #### `.OrderBy(i => i.Nom)`
+
 - Ajoute un `ORDER BY nom` à la requête SQL pour trier les résultats par ordre alphabétique.
 
 #### `.AddAsync(entity, ct)` / `.Update(entity)` / `.Remove(entity)`
+
 - **`.AddAsync(...)`** : indique à EF Core d'insérer (`INSERT`) cette nouvelle entité lors du prochain `SaveChangesAsync`.
 - **`.Update(...)`** : indique à EF Core de mettre à jour (`UPDATE`) cette entité lors du prochain `SaveChangesAsync`.
 - **`.Remove(...)`** : indique à EF Core de supprimer (`DELETE`) cette entité lors du prochain `SaveChangesAsync`.
 
 #### `SaveChangesAsync(ct)` (dans `UnitOfWork`)
+
 - C'est la méthode qui **envoie réellement** tous les `INSERT`, `UPDATE` et `DELETE` en attente vers PostgreSQL dans une transaction. Si tout réussit, elle retourne le nombre de lignes modifiées (`Task<int>`).
 
 #### `DbSet<T>` (`public DbSet<Ingredient> Ingredients => Set<Ingredient>();`)
+
 - Représente une table dans `AppDbContext` et permet de faire des requêtes LINQ dessus (`_context.Ingredients...`).
 
 #### `OnModelCreating` & Fluent API (`ToTable`, `HasKey`, `Property`, `HasColumnName`, `HasMaxLength`, `IsRequired`)
+
 - **`ToTable("ingredient")`** : fixe le nom exact de la table PostgreSQL.
 - **`HasKey(i => i.Id)`** : définit la clé primaire (`PRIMARY KEY`).
 - **`HasColumnName("nom")`** : fixe le nom exact de la colonne en base.
@@ -892,22 +896,24 @@ app.Run();
 ### C. C# moderne, LINQ & Validation
 
 #### Constructeur primaire (`public class XxxHandler(IRepo repo, IUnitOfWork uow) : IRequestHandler<...>`)
+
 - Syntaxe C# 12+ qui remplace le champ `private readonly` + le constructeur classique : les dépendances sont écrites directement après le nom de la classe et utilisables dans toutes les méthodes du handler.
 
 #### `public class` vs `public record` vs `public sealed record`
 
-| Type | Modifiable ? | Héritable ? | Égalité | Où l'utiliser dans le projet |
-| :--- | :--- | :--- | :--- | :--- |
-| **`public class`** | Oui (méthodes comme `Update(...)`) | Oui | Par référence (adresse mémoire) | **Entités** (`Ingredient`, `Plat`, `Recette`), **Handlers**, **Repositories**, **Controllers** |
-| **`public record`** | Non (immuable par défaut via `init`) | Oui | Par valeur (contenu des propriétés) | **DTOs**, **Commands**, **Queries** |
-| **`public sealed record`** | Non (immuable par défaut via `init`) | **Non** (`sealed` interdit l'héritage) | Par valeur | **DTOs**, **Commands**, **Queries** (recommandé pour les messages CQRS) |
+| Type                               | Modifiable ?                            | Héritable ?                                    | Égalité                             | Où l'utiliser dans le projet                                                                                                 |
+| :--------------------------------- | :-------------------------------------- | :---------------------------------------------- | :------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------- |
+| **`public class`**         | Oui (méthodes comme `Update(...)`)   | Oui                                             | Par référence (adresse mémoire)    | **Entités** (`Ingredient`, `Plat`, `Recette`), **Handlers**, **Repositories**, **Controllers** |
+| **`public record`**        | Non (immuable par défaut via `init`) | Oui                                             | Par valeur (contenu des propriétés) | **DTOs**, **Commands**, **Queries**                                                                         |
+| **`public sealed record`** | Non (immuable par défaut via `init`) | **Non** (`sealed` interdit l'héritage) | Par valeur                            | **DTOs**, **Commands**, **Queries** (recommandé pour les messages CQRS)                                    |
 
 - **Pourquoi pas `public class` pour les Commands, Queries et DTOs ?**
+
   - Avec `public class`, il faut écrire plus de code (constructeur + propriétés), l'objet est souvent modifiable par erreur en cours de traitement, et `a == b` compare les adresses mémoire au lieu des données.
   - Un `record` tient en **1 seule ligne** (`public record IngredientDto(Guid Id, string Nom, double Prix, string Type);`), garantit l'**immuabilité** (personne ne peut altérer la commande entre le Controller et le Handler) et génère automatiquement `Equals`, `GetHashCode` et `ToString`.
   - À l'inverse, on **garde `public class` pour les Entités** (`Domain/Entity`) car EF Core a besoin de suivre l'objet en mémoire et de pouvoir modifier son état via `Update(...)`.
-
 - **Pourquoi ajouter `sealed` (`public sealed record`) plutôt que `public record` ?**
+
   1. **Éviter l'héritage sur un message CQRS** : une `Command` ou une `Query` doit être un message exact et fermé pour MediatR (si quelqu'un hérite d'une `Command`, le routage MediatR et la comparaison d'égalité entre parent/enfant deviennent ambigus).
   2. **Performance (.NET JIT)** : comme `sealed` garantit qu'il n'existe aucune sous-classe, le compilateur .NET (JIT) peut optimiser les appels de méthodes (`Equals`, `GetHashCode`, `ToString`, dispatch) sans vérification virtuelle.
   3. **Intention claire** : indique immédiatement aux autres développeurs que ce DTO / cette requête est un modèle final qu'on ne doit pas étendre par héritage.
@@ -915,19 +921,24 @@ app.Run();
 *(Note : dans ce projet, les fichiers utilisent actuellement `public record` ; vous pouvez ajouter `sealed` devant chacun — ex. `public sealed record CreateIngredientCommand(...)` — sans rien changer d'autre.)*
 
 #### `IReadOnlyList<T>`
+
 - Interface indiquant une liste qu'on peut lire/parcourir (`foreach`, `.Count`, `[index]`), mais qu'on ne doit pas modifier (pas d'`.Add()` ou `.Remove()`).
 
 #### `.Select(i => new IngredientDto(...)).ToList()`
+
 - **`.Select(...)`** (LINQ) transforme chaque entité `Ingredient` en `IngredientDto` (projection).
 - **`.ToList()`** exécute cette transformation en mémoire pour produire la liste finale.
 
 #### `Guid.NewGuid()`
+
 - Génère un identifiant unique universel (UUID v4) en C# lors de la création de l'entité.
 
 #### `ArgumentException.ThrowIfNullOrWhiteSpace(nom)` & `ArgumentOutOfRangeException.ThrowIfNegative(prix)`
+
 - Méthodes de garde intégrées à .NET : lèvent immédiatement une exception si `nom` est `null`/vide/espaces ou si `prix < 0`, garantissant qu'aucune entité invalide n'existe en mémoire.
 
 #### `is null` et `?` (`PlatDto?`)
+
 - **`?`** indique que la valeur peut être `null` (ex. quand un `GetById` ou `Update` ne trouve pas l'élément en base).
 - **`is null`** est la façon recommandée et sûre en C# moderne de tester la nullité.
 
@@ -936,12 +947,15 @@ app.Run();
 ### D. MediatR (CQRS)
 
 #### `IRequest<TResponse>`
+
 - Marque un `record` comme une requête MediatR (`Command` ou `Query`) qui attend une réponse de type `TResponse` (ex. `IRequest<IngredientDto>`, `IRequest<bool>`).
 
 #### `IRequestHandler<TRequest, TResponse>`
+
 - Interface implémentée par le handler qui traite `TRequest` et renvoie `Task<TResponse>` via sa méthode `Handle(...)`.
 
 #### `IMediator` et `mediator.Send(request, ct)`
+
 - `IMediator` est le médiateur injecté dans le contrôleur. `mediator.Send(...)` trouve automatiquement le handler correspondant à la `Command` ou `Query` et exécute `Handle(...)`.
 
 ---
@@ -949,26 +963,30 @@ app.Run();
 ### E. ASP.NET Core WebAPI & Injection de Dépendances
 
 #### `AddScoped<IInterface, Implementation>()`
+
 - Enregistre un service dans le conteneur d'injection de dépendances avec une durée de vie **par requête HTTP** (`Scoped`) : une même instance de `AppDbContext` / `UnitOfWork` / Repository est partagée pendant toute la durée d'une requête HTTP, puis libérée à la fin.
 
 #### Attributs de contrôleur (`[ApiController]`, `[Route]`, `[HttpGet]`, `[HttpPost]`, `[HttpPut]`, `[HttpDelete]`)
+
 - **`[ApiController]`** : active les comportements automatiques d'API (validation du modèle, réponses 400 automatiques, binding JSON).
 - **`[Route("api/[controller]")]`** : génère l'URL à partir du nom du contrôleur (`IngredientsController` -> `/api/ingredients`).
 - **`[HttpGet]`, `[HttpGet("{id:guid}")]`, `[HttpPost]`, `[HttpPut("{id:guid}")]`, `[HttpDelete("{id:guid}")]`** : associent chaque méthode C# à un verbe HTTP et contraignent `{id:guid}` à être un `Guid` valide.
 
 #### Attributs de provenance des paramètres (`[FromBody]`, `[FromQuery]`, `[FromRoute]`, etc.)
+
 Ils indiquent à ASP.NET Core **où lire** la valeur d'un paramètre dans la requête HTTP :
 
-| Attribut | Où sont lues les données ? | Quand l'utiliser ? | Exemple concret |
-| :--- | :--- | :--- | :--- |
-| **`[FromBody]`** | Dans le **corps JSON** de la requête | `POST` / `PUT` / `PATCH` pour envoyer un objet complexe (création, modification) | `Create([FromBody] CreateIngredientCommand command)` |
-| **`[FromQuery]`** | Dans l'URL **après `?`** (`?TriPar=prix&TriDesc=true`) | `GET` pour **filtrer, trier ou paginer** | `GetTries([FromQuery] TriParameters parametres)` |
-| **`[FromRoute]`** | Directement dans le **chemin de l'URL** (`/api/plats/{id}`) | Identifier une ressource précise (`id`, `slug`). *(Implicite sur `{id:guid}` avec `[ApiController]`)* | `GetById([FromRoute] Guid id)` |
-| **`[FromHeader]`** | Dans les **en-têtes HTTP** (`Headers`) | Lire un token custom, langue (`Accept-Language`), clé API, version | `Get([FromHeader(Name = "X-Api-Key")] string apiKey)` |
-| **`[FromForm]`** | Dans un formulaire **`multipart/form-data`** | Upload de **fichiers** (`IFormFile`) ou formulaire HTML classique | `Upload([FromForm] IFormFile image)` |
-| **`[FromServices]`** | Depuis le **conteneur DI** (sans passer par HTTP) | Injecter un service (`IMediator`, logger…) uniquement dans **une seule action** au lieu du constructeur | `Get([FromServices] IMediator mediator)` |
+| Attribut                     | Où sont lues les données ?                                        | Quand l'utiliser ?                                                                                               | Exemple concret                                         |
+| :--------------------------- | :------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------ |
+| **`[FromBody]`**     | Dans le **corps JSON** de la requête                         | `POST` / `PUT` / `PATCH` pour envoyer un objet complexe (création, modification)                          | `Create([FromBody] CreateIngredientCommand command)`  |
+| **`[FromQuery]`**    | Dans l'URL **après `?`** (`?TriPar=prix&TriDesc=true`)   | `GET` pour **filtrer, trier ou paginer**                                                                 | `GetTries([FromQuery] TriParameters parametres)`      |
+| **`[FromRoute]`**    | Directement dans le **chemin de l'URL** (`/api/plats/{id}`) | Identifier une ressource précise (`id`, `slug`). *(Implicite sur `{id:guid}` avec `[ApiController]`)* | `GetById([FromRoute] Guid id)`                        |
+| **`[FromHeader]`**   | Dans les **en-têtes HTTP** (`Headers`)                     | Lire un token custom, langue (`Accept-Language`), clé API, version                                            | `Get([FromHeader(Name = "X-Api-Key")] string apiKey)` |
+| **`[FromForm]`**     | Dans un formulaire **`multipart/form-data`**                | Upload de **fichiers** (`IFormFile`) ou formulaire HTML classique                                        | `Upload([FromForm] IFormFile image)`                  |
+| **`[FromServices]`** | Depuis le **conteneur DI** (sans passer par HTTP)             | Injecter un service (`IMediator`, logger…) uniquement dans **une seule action** au lieu du constructeur | `Get([FromServices] IMediator mediator)`              |
 
 **Comment choisir rapidement ?**
+
 1. C'est un **ID dans l'URL** (`/api/ingredients/123-...`) → **`[FromRoute]`** (ou rien avec `[ApiController]`, il le détecte via `{id}`).
 2. Ce sont des **critères de recherche / tri / pagination** dans l'URL (`?TriPar=nom&TriDesc=false`) → **`[FromQuery]`** *(car `GET` n'a pas de body)*.
 3. C'est un **objet JSON** envoyé pour créer ou modifier (`POST`, `PUT`) → **`[FromBody]`**.
@@ -984,6 +1002,7 @@ Ils indiquent à ASP.NET Core **où lire** la valeur d'un paramètre dans la req
    ```
 
 #### Réponses HTTP (`Ok`, `CreatedAtAction`, `NoContent`, `NotFound`)
+
 - **`Ok(result)`** -> `200 OK` avec les données JSON.
 - **`CreatedAtAction(nameof(GetById), new { id = created.Id }, created)`** -> `201 Created` avec l'objet créé et l'en-tête `Location` pointant vers son URL `GET`.
 - **`NoContent()`** -> `204 No Content` (succès d'une suppression sans corps de réponse).
@@ -998,7 +1017,9 @@ Au lieu d'un tri générique avec réflexion (`TriExtensions`), le tri et les fi
 ### A. Les 4 étapes (de `Domain` jusqu'à `WebAPI`)
 
 #### Étape 1 — `Domain` : définir les paramètres de tri et de filtre (`src/Demo.Domain/Common/TriParameters.cs`)
+
 On regroupe dans une seule classe tous les critères que l'utilisateur peut envoyer dans l'URL :
+
 ```csharp
 namespace Demo.Domain.Common;
 
@@ -1012,17 +1033,21 @@ public class TriParameters
     public decimal? PrixMax { get; set; }
 }
 ```
+
 - `TriPar` : colonne de tri (`"nom"` ou `"prix"`).
 - `TriDesc` : `false` = croissant (`ASC`), `true` = décroissant (`DESC`).
 - `Nom`, `PrixMin`, `PrixMax` : filtres optionnels (tous nullables `?` pour n'être appliqués que s'ils sont renseignés).
 
 #### Étape 2 — `Domain` : déclarer la méthode dans l'interface (`src/Demo.Domain/Interface/IPlatRepository.cs`)
+
 ```csharp
 Task<List<Plat>> GetTriesAsync(TriParameters triParameters, CancellationToken ct = default);
 ```
 
 #### Étape 3 — `Infrastructure` : filtrer et trier dans le Repository (`src/Demo.Infrastructure/Repositories/PlatRepository.cs`)
+
 On construit la requête `IQueryable<Plat>` étape par étape, puis on l'exécute une seule fois à la fin avec `.ToListAsync(ct)` :
+
 ```csharp
 public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, CancellationToken ct = default)
 {
@@ -1055,9 +1080,11 @@ public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, Cancellati
     return await query.ToListAsync(ct);
 }
 ```
+
 > **Important :** Tant qu'on n'a pas appelé `.ToListAsync(ct)`, aucun SQL n'est envoyé à PostgreSQL. EF Core combine tous les `.Where(...)` et le `.OrderBy(...)` en **une seule requête SQL** `SELECT ... WHERE ... ORDER BY ...`.
 
 #### Étape 4 — `Application` + `WebAPI` : Query, Handler et Endpoint
+
 1. **Query** (`src/Demo.Application/Plat/Queries/GetPlatTries/GetPlatTriesQuery.cs`) :
    ```csharp
    public class GetPlatTriesQuery : IRequest<List<PlatDto>>
@@ -1086,24 +1113,25 @@ public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, Cancellati
        return Ok(result);
    }
    ```
+
    Exemple d'URL générée : `GET /api/Plats/tries?Nom=Pizza&PrixMin=5&PrixMax=20&TriPar=prix&TriDesc=true`
 
 ---
 
 ### B. Explication des méthodes et expressions utilisées
 
-| Élément | Rôle et explication |
-| :--- | :--- |
-| **`var query = _context.Plats.AsNoTracking();`** | Crée une requête `IQueryable<Plat>` en lecture seule, sans encore interroger PostgreSQL. |
-| **`query.Where(p => ...)`** | Ajoute une condition `WHERE` à la requête SQL. Chaque `if` ajoute son `AND` uniquement si le filtre est fourni. |
-| **`p.Nom.Contains(parametres.Nom)`** | Traduit par EF Core en SQL (`LIKE '%valeur%'`) pour rechercher les plats dont le nom contient le texte saisi. |
-| **`.HasValue` et `.Value`** | Pour un type nullable (`decimal? PrixMin`), `.HasValue` vérifie qu'une valeur a bien été envoyée (`!= null`) et `.Value` récupère le nombre. |
-| **`(double)parametres.PrixMin.Value`** | Convertit le `decimal` de `TriParameters` en `double`, car `Plat.Prix` est de type `double` (EF Core exige des types compatibles pour comparer `>=` / `<=`). |
-| **`parametres.TriPar?.Trim().ToLowerInvariant()`** | Nettoie la chaîne (`" Nom "` -> `"nom"`) tout en évitant une erreur si `TriPar` vaut `null` grâce à `?.`. |
-| **`switch { "nom" => ..., "prix" => ..., _ => query }`** | Expression `switch` C# moderne : choisit le tri selon la colonne demandée. `_` est le cas par défaut (aucun tri si `TriPar` est vide ou inconnu). |
-| **`cond ? a : b` (opérateur ternaire)** | Si `TriDesc` est `true`, applique `OrderByDescending` (`DESC`), sinon `OrderBy` (`ASC`). |
-| **`.ToListAsync(ct)`** | Exécute enfin la requête SQL complète sur PostgreSQL et renvoie la `List<Plat>`. |
-| **`[FromQuery]`** | Lit `TriPar`, `TriDesc`, `Nom`, `PrixMin`, `PrixMax` directement depuis les paramètres d'URL (`?...`). |
+| Élément                                                        | Rôle et explication                                                                                                                                                       |
+| :--------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`var query = _context.Plats.AsNoTracking();`**         | Crée une requête `IQueryable<Plat>` en lecture seule, sans encore interroger PostgreSQL.                                                                               |
+| **`query.Where(p => ...)`**                              | Ajoute une condition `WHERE` à la requête SQL. Chaque `if` ajoute son `AND` uniquement si le filtre est fourni.                                                    |
+| **`p.Nom.Contains(parametres.Nom)`**                     | Traduit par EF Core en SQL (`LIKE '%valeur%'`) pour rechercher les plats dont le nom contient le texte saisi.                                                            |
+| **`.HasValue` et `.Value`**                            | Pour un type nullable (`decimal? PrixMin`), `.HasValue` vérifie qu'une valeur a bien été envoyée (`!= null`) et `.Value` récupère le nombre.                 |
+| **`(double)parametres.PrixMin.Value`**                   | Convertit le `decimal` de `TriParameters` en `double`, car `Plat.Prix` est de type `double` (EF Core exige des types compatibles pour comparer `>=` / `<=`). |
+| **`parametres.TriPar?.Trim().ToLowerInvariant()`**       | Nettoie la chaîne (`" Nom "` -> `"nom"`) tout en évitant une erreur si `TriPar` vaut `null` grâce à `?.`.                                                    |
+| **`switch { "nom" => ..., "prix" => ..., _ => query }`** | Expression `switch` C# moderne : choisit le tri selon la colonne demandée. `_` est le cas par défaut (aucun tri si `TriPar` est vide ou inconnu).                  |
+| **`cond ? a : b` (opérateur ternaire)**                 | Si `TriDesc` est `true`, applique `OrderByDescending` (`DESC`), sinon `OrderBy` (`ASC`).                                                                       |
+| **`.ToListAsync(ct)`**                                   | Exécute enfin la requête SQL complète sur PostgreSQL et renvoie la `List<Plat>`.                                                                                      |
+| **`[FromQuery]`**                                        | Lit `TriPar`, `TriDesc`, `Nom`, `PrixMin`, `PrixMax` directement depuis les paramètres d'URL (`?...`).                                                        |
 
 ---
 

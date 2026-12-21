@@ -1,5 +1,6 @@
 using Demo.Application.Security;
 using Demo.Domain.Interface;
+using Demo.Infrastructure.Email;
 using Demo.Infrastructure.Persistence;
 using Demo.Infrastructure.Repositories;
 using Demo.Infrastructure.Security;
@@ -39,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IEmailService, EmailService>();
 
         return services;
     }

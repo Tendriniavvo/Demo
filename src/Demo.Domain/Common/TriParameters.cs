@@ -9,10 +9,10 @@ public class TriParameters
     public decimal? PrixMin { get; set; }
     public decimal? PrixMax { get; set; }
 
-    public int? Page { get; set;} = 1 
-    public int? TaillePage { get; set; } = 10;
+    public int Page { get; set; } = 1;
+    public int TaillePage { get; set; } = 10;
 
-    public int? Skip => (Page - 1) * TaillePage;)
+    public int Skip => (Page - 1) * TaillePage;
     public int Take => Math.Min(TaillePage, 100);
 
 
