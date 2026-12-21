@@ -17,6 +17,14 @@ public class UserRepository(AppDbContext context) : IUserRepository
         return await context.Users.FirstOrDefaultAsync(u => u.ResetPasswordToken == token, ct);
     }
 
+    public async Task<IReadOnlyList<User>> GetAllAsync(CancellationToken ct = default)
+    {
+        return await context.Users
+            .AsNoTracking()
+            .OrderBy(u => u.Nom)
+            .ToListAsync(ct);
+    }
+
     public async Task AddAsync(User user, CancellationToken ct = default)
     {
         await context.Users.AddAsync(user, ct);

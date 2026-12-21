@@ -1,5 +1,7 @@
+using Demo.Application.User;
 using Demo.Application.User.AuthenticateUser;
 using Demo.Application.User.ForgotPassword;
+using Demo.Application.User.Queries.GetAllUsers;
 using Demo.Application.User.RegisterUser;
 using Demo.Application.User.ResetPassword;
 using MediatR;
@@ -11,6 +13,13 @@ namespace Demo.WebAPI.Controllers;
 [Route("api/[controller]")]
 public class UsersController(IMediator mediator) : ControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<UserDto>>> GetAll(CancellationToken ct)
+    {
+        var users = await mediator.Send(new GetAllUsersQuery(), ct);
+        return Ok(users);
+    }
+
     [HttpPost("register")]
     public async Task<ActionResult<object>> Register([FromBody] RegisterUserCommand command, CancellationToken ct)
     {
