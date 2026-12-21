@@ -1,4 +1,4 @@
-# Clean Architecture — Indépendance de `Demo.Application` et DIP
+# Pourquoi passer par `IPasswordHasher` en Clean Architecture ?
 
 ## 1. Garder `Demo.Application` indépendant des bibliothèques techniques
 
@@ -8,48 +8,27 @@ En Clean Architecture, le sens des dépendances est strict :
 Demo.WebAPI  →  Demo.Infrastructure  →  Demo.Application  →  Demo.Domain
 ```
 
-- `RegisterUserCommandHandler.cs` est dans **`Demo.Application`** (la logique métier / cas d'usage).
+- `RegisterUserCommandHandler.cs` est dans **`Demo.Application`** (la logique métier).
 - `BCrypt.Net-Next` est une **dépendance technique**, installée uniquement dans **`Demo.Infrastructure`** (`Demo.Infrastructure.csproj`).
 - Sans `IPasswordHasher`, il faudrait installer `BCrypt.Net-Next` dans `Demo.Application` (la logique métier dépendrait alors d'un choix technique précis).
 
-### Vérification dans les `.csproj`
+## 2. Changer d'algorithme en 1 seul fichier
 
-| Projet | Contenu |
-|---|---|
-| `Demo.Domain.csproj` | **0 package externe** (C# pur : entités et interfaces de repositories). |
-| `Demo.Application.csproj` | Uniquement `MediatR` pour orchestrer les Commands/Queries (**aucun** EF Core, Npgsql, BCrypt, JWT ou SMTP). |
-| `Demo.Infrastructure.csproj` | Toute la technique : `Npgsql.EntityFrameworkCore.PostgreSQL`, `BCrypt.Net-Next`, `System.IdentityModel.Tokens.Jwt`, `EmailService`. |
-| `Demo.WebAPI.csproj` | La couche HTTP/API : `JwtBearer`, `Swagger`, `OpenApi`. |
+Chez toi, le hachage/vérification est déjà utilisé à **3 endroits** :
 
----
+- `RegisterUserCommandHandler.cs` (`Hash`)
+- `ResetPasswordCommandHandler.cs` (`Hash`)
+- `AuthService.cs` (`Verify`)
 
-## 2. Le principe d'inversion de dépendance (DIP)
+Si demain tu passes de **BCrypt** à **Argon2** ou **PBKDF2** (ou si tu modifies le `workFactor` de BCrypt), avec `IPasswordHasher` tu ne modifies que `PasswordHasher.cs`. Aucun handler ne change.
 
-- Les **interfaces** vivent dans les couches **internes** :
-  - `IUserRepository`, `IUnitOfWork`, etc. → `Demo.Domain/Interface/`
-  - `IPasswordHasher`, `IAuthService`, `IJwtTokenGenerator`, `IEmailService` → `Demo.Application/Security/`
-- Les **implémentations** vivent dans la couche **externe** : `Demo.Infrastructure`.
-- `DependencyInjection.cs` (appelé dans `Program.cs`) relie les interfaces aux implémentations :
+## 3. Tester les handlers facilement et rapidement (tests unitaires)
 
-```csharp
-services.AddScoped<IPasswordHasher, PasswordHasher>();
-services.AddScoped<IUserRepository, UserRepository>();
-services.AddScoped<IEmailService, EmailService>();
-```
+BCrypt est volontairement **lent** (pour ralentir les attaques par force brute). Dans un test unitaire de `RegisterUserCommandHandler`, grâce à `IPasswordHasher`, tu peux injecter un faux hasher (mock/fake) instantané au lieu de faire tourner BCrypt à chaque test.
 
-### Pourquoi passer par `IPasswordHasher` ?
+## 4. Éviter les problèmes d'exécution / de runtime
 
-1. **Ne pas coupler** `Demo.Application` à `BCrypt.Net-Next`.
-2. **Centraliser** la logique de hachage dans un seul fichier (`PasswordHasher.cs`) alors qu'elle est utilisée dans `RegisterUserCommandHandler`, `ResetPasswordCommandHandler` et `AuthService`.
-3. **Faciliter les tests unitaires** en pouvant remplacer BCrypt par un faux hasher rapide.
+Dans un gros projet, c'est ce qu'on appelle le **principe d'inversion de dépendance (DIP)** : le code métier déclare *de quoi il a besoin* (`IPasswordHasher`), et l'Infrastructure fournit *comment c'est fait* (`PasswordHasher`).
 
----
-
-## 3. Rôle des couches pour la validation et les exceptions
-
-| Couche | Rôle | Exemple dans le projet |
-|---|---|---|
-| `Demo.Domain` | Règles métier pures / invariants d'entité | `User.SetPasswordResetToken(...)`, `User.ResetPassword(...)` |
-| `Demo.Application` | Validations de cas d'usage et `throw` des exceptions métier | Email déjà utilisé dans `RegisterUserCommandHandler`, longueur minimale du mot de passe |
-| `Demo.Infrastructure` | Garanties techniques / base de données | Index unique sur `Email` dans `AppDbContext` |
-| `Demo.WebAPI` | Attrape les exceptions et retourne le code HTTP adapté | `UsersController` (`400 Bad Request`, `401 Unauthorized`, `409 Conflict`) |
+> **Et côté performance ?**
+> L'appel via une interface en .NET ne coûte pratiquement **rien** (quelques nanosecondes), alors que BCrypt lui-même prend **dizaines/centaines de millisecondes**. Le « chemin plus long » n'existe qu'à la lecture du code, pas à l'exécution.
