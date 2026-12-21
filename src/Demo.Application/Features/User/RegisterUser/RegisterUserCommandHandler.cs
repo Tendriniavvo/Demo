@@ -13,9 +13,15 @@ public class RegisterUserCommandHandler(
     public async Task<Guid> Handle(RegisterUserCommand request, CancellationToken ct)
     {
         var existingUser = await repository.GetByEmailAsync(request.Email, ct);
+
         if (existingUser is not null)
         {
             throw new InvalidOperationException($"Un utilisateur avec l'email '{request.Email}' existe déjà.");
+        }
+
+        if(string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 8)
+        {
+            throw new InvalidOperationException("Le mot de passe doit contenir au moins 8 caractères.");
         }
 
         var hash = passwordHasher.Hash(request.Password);
