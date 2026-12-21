@@ -2,25 +2,29 @@ namespace Demo.Domain.Entity;
 
 public class User
 {
-    public Guid Id { get; private set;  }
-    public string Nom { get; private set;  }
-    public string Prenom { get; private set; }
-    public string Email { get; private set; }
-    public string HashPassword { get , private set; }
-    public string Role { get; private set; }
+    public Guid Id { get; private set; }
+    public string Nom { get; private set; } = string.Empty;
+    public string Prenom { get; private set; } = string.Empty;
+    public string Email { get; private set; } = string.Empty;
+    public string HashPassword { get; private set; } = string.Empty;
+    public string Role { get; private set; } = string.Empty;
 
-    public User (string nom, string prenom, string email, string hashPassword , string role )
+    private User()
+    {
+    }
+
+    public User(string nom, string prenom, string email, string hashPassword, string role)
     {
         Id = Guid.NewGuid();
         Nom = nom;
         Prenom = prenom;
         Email = email;
         HashPassword = hashPassword;
-        Role = role; 
-    })
+        Role = role;
+    }
 
-    public Create(string nom, string prenom, string email, string hashPassword, string role)
+    public static User Create(string nom, string prenom, string email, string hashPassword, string role)
     {
-        return new User(nom,prenom , email , hashPassword, role);
+        return new User(nom, prenom, email, hashPassword, role);
     }
 }

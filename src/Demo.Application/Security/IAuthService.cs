@@ -1,6 +1,6 @@
 namespace Demo.Application.Security;
 
-public interface IAuthRService
+public interface IAuthService
 {
-    Task<string> ValidateUserAsync(string email, string password);
+    Task<string> ValidateUserAsync(string email, string password, CancellationToken ct = default);
 }

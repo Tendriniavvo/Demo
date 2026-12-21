@@ -1,0 +1,19 @@
+using Demo.Domain.Entity;
+using Demo.Domain.Interface;
+using Demo.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Demo.Infrastructure.Repositories;
+
+public class UserRepository(AppDbContext context) : IUserRepository
+{
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
+    {
+        return await context.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+    }
+
+    public async Task AddAsync(User user, CancellationToken ct = default)
+    {
+        await context.Users.AddAsync(user, ct);
+    }
+}

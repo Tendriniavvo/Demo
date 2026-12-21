@@ -1,12 +1,13 @@
-namespace Demo.Application.User.AuthenticateUser;
 using Demo.Application.Security;
 using MediatR;
 
-public class AuthenticateUserCommandHandler (IAuthService authService): IRequestHandler<AuthenticateUserCommand , AuthenticateUserDto>
+namespace Demo.Application.User.AuthenticateUser;
+
+public class AuthenticateUserCommandHandler(IAuthService authService) : IRequestHandler<AuthenticateUserCommand, AuthenticateUserDto>
 {
-    public async Task<AuthenticateUserDto> Handle(AuthenticateUserCommand request , CancellationToken ct =  default)
+    public async Task<AuthenticateUserDto> Handle(AuthenticateUserCommand request, CancellationToken ct)
     {
-        var token = await authService.ValidateUserAsync(request.Email, request.Password);
+        var token = await authService.ValidateUserAsync(request.Email, request.Password, ct);
         return new AuthenticateUserDto(token);
-    })
+    }
 }

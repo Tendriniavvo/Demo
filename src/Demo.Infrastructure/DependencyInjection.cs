@@ -1,6 +1,8 @@
+using Demo.Application.Security;
 using Demo.Domain.Interface;
 using Demo.Infrastructure.Persistence;
 using Demo.Infrastructure.Repositories;
+using Demo.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,10 +19,26 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString));
 
+        var jwtSection = configuration.GetSection("JwtSettings");
+        var jwtSettings = new JwtSettings
+        {
+            Secret = jwtSection["Secret"]
+                ?? throw new InvalidOperationException("Configuration 'JwtSettings:Secret' not found."),
+            Issuer = jwtSection["Issuer"] ?? string.Empty,
+            Audience = jwtSection["Audience"] ?? string.Empty,
+            ExpirationInMinutes = int.TryParse(jwtSection["ExpirationInMinutes"], out var exp) ? exp : 60
+        };
+        services.AddSingleton(jwtSettings);
+
         services.AddScoped<IIngredientRepository, IngredientRepository>();
         services.AddScoped<IPlatRepository, PlatRepository>();
         services.AddScoped<IRecetteRepository, RecetteRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
+        services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+        services.AddScoped<IAuthService, AuthService>();
 
         return services;
     }

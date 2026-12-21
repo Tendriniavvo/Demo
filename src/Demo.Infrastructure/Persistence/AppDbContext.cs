@@ -12,6 +12,7 @@ public class AppDbContext : DbContext
     public DbSet<Ingredient> Ingredients => Set<Ingredient>();
     public DbSet<Plat> Plats => Set<Plat>();
     public DbSet<Recette> Recettes => Set<Recette>();
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -114,6 +115,8 @@ public class AppDbContext : DbContext
                 .HasColumnName("email")
                 .HasMaxLength(255)
                 .IsRequired();
+            entity.HasIndex(u => u.Email)
+                .IsUnique();
             entity.Property(u => u.HashPassword)
                 .HasColumnName("hash_password")
                 .IsRequired();
