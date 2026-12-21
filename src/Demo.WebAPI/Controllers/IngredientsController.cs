@@ -1,9 +1,9 @@
-using Demo.Application.Ingredient;
-using Demo.Application.Ingredient.Commands.CreateIngredient;
-using Demo.Application.Ingredient.Commands.DeleteIngredient;
-using Demo.Application.Ingredient.Commands.UpdateIngredient;
-using Demo.Application.Ingredient.Queries.GetAllIngredients;
-using Demo.Application.Ingredient.Queries.GetIngredientById;
+using Demo.Application.Features.Ingredient;
+using Demo.Application.Features.Ingredient.Commands.CreateIngredient;
+using Demo.Application.Features.Ingredient.Commands.DeleteIngredient;
+using Demo.Application.Features.Ingredient.Commands.UpdateIngredient;
+using Demo.Application.Features.Ingredient.Queries.GetAllIngredients;
+using Demo.Application.Features.Ingredient.Queries.GetIngredientById;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 

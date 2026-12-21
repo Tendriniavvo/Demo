@@ -1,11 +1,11 @@
-using Demo.Application.Plat;
+using Demo.Application.Features.Plat;
 using Demo.Domain.Common;
-using Demo.Application.Plat.Commands.CreatePlat;
-using Demo.Application.Plat.Commands.DeletePlat;
-using Demo.Application.Plat.Commands.UpdatePlat;
-using Demo.Application.Plat.Queries.GetAllPlats;
-using Demo.Application.Plat.Queries.GetPlatById;
-using Demo.Application.Plat.Queries.GetPlatTries;
+using Demo.Application.Features.Plat.Commands.CreatePlat;
+using Demo.Application.Features.Plat.Commands.DeletePlat;
+using Demo.Application.Features.Plat.Commands.UpdatePlat;
+using Demo.Application.Features.Plat.Queries.GetAllPlats;
+using Demo.Application.Features.Plat.Queries.GetPlatById;
+using Demo.Application.Features.Plat.Queries.GetPlatTries;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 

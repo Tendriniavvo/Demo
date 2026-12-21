@@ -1,9 +1,9 @@
-using Demo.Application.User;
-using Demo.Application.User.AuthenticateUser;
-using Demo.Application.User.ForgotPassword;
-using Demo.Application.User.Queries.GetAllUsers;
-using Demo.Application.User.RegisterUser;
-using Demo.Application.User.ResetPassword;
+using Demo.Application.Features.User;
+using Demo.Application.Features.User.AuthenticateUser;
+using Demo.Application.Features.User.ForgotPassword;
+using Demo.Application.Features.User.Queries.GetAllUsers;
+using Demo.Application.Features.User.RegisterUser;
+using Demo.Application.Features.User.ResetPassword;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,9 +1,9 @@
-using Demo.Application.Recette;
-using Demo.Application.Recette.Commands.CreateRecette;
-using Demo.Application.Recette.Commands.DeleteRecette;
-using Demo.Application.Recette.Commands.UpdateRecette;
-using Demo.Application.Recette.Queries.GetAllRecettes;
-using Demo.Application.Recette.Queries.GetRecetteById;
+using Demo.Application.Features.Recette;
+using Demo.Application.Features.Recette.Commands.CreateRecette;
+using Demo.Application.Features.Recette.Commands.DeleteRecette;
+using Demo.Application.Features.Recette.Commands.UpdateRecette;
+using Demo.Application.Features.Recette.Queries.GetAllRecettes;
+using Demo.Application.Features.Recette.Queries.GetRecetteById;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
