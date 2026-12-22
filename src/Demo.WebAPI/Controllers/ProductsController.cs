@@ -1,0 +1,44 @@
+using Demo.Application.Features.Product;
+using Demo.Domain.Common;
+using Demo.Application.Features.Product.Commands.Create;
+using Demo.Application.Features.Product.Commands.Delete;
+using Demo.Application.Features.Product.Commands.Update;
+using Demo.Application.Features.Product.Queries.GetAll;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Demo.WebAPI.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class ProductsController(IMediator mediator) : ControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<ProductDto>>> GetAll( CancellationToken ct)
+    {
+        var products = await mediator.Send(new GetAllProductQuery(), ct);
+        return Ok(products);
+    }
+    [HttpPost]
+    public async Task<ActionResult<ProductDto>> Create([FromBody] CreateProductCommand command, CancellationToken ct)
+    {
+        var createdProduct = await mediator.Send(command, ct);
+        return CreatedAtAction(nameof(GetAll), new { id = createdProduct.Id }, createdProduct);
+    }
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<ProductDto>> Update(Guid id, [FromBody] UpdateProductCommand command, CancellationToken ct)
+    {
+        if (id != command.Id)
+        {
+            return BadRequest();
+        }
+        var updatedProduct = await mediator.Send(command, ct);
+        return updatedProduct is null ? NotFound() : Ok(updatedProduct);
+    }
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        var deleted = await mediator.Send(new DeleteProductCommand(id), ct);
+        return deleted ? NoContent() : NotFound();
+    }
+}

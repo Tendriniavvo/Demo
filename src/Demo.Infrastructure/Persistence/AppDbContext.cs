@@ -13,6 +13,7 @@ public class AppDbContext : DbContext
     public DbSet<Plat> Plats => Set<Plat>();
     public DbSet<Recette> Recettes => Set<Recette>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<Product> Products => Set<Product>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -123,6 +124,24 @@ public class AppDbContext : DbContext
             entity.Property(u => u.Role)
                 .HasColumnName("role")
                 .HasMaxLength(50)
+                .IsRequired();
+        });
+
+        modelBuilder.Entity<Product>(entity =>
+        {
+            entity.ToTable("product");
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Id)
+                .HasColumnName("id");
+            entity.Property(p => p.Nom)
+                .HasColumnName("nom")
+                .HasMaxLength(255)
+                .IsRequired();
+            entity.Property(p => p.Description)
+                .HasColumnName("description")
+                .HasMaxLength(255);
+            entity.Property(p => p.Prix)
+                .HasColumnName("prix")
                 .IsRequired();
         });
     }

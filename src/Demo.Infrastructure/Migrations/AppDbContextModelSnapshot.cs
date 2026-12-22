@@ -78,6 +78,34 @@ namespace Demo.Infrastructure.Migrations
                     b.ToTable("plat", (string)null);
                 });
 
+            modelBuilder.Entity("Demo.Domain.Entity.Product", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("nom");
+
+                    b.Property<decimal>("Prix")
+                        .HasColumnType("numeric")
+                        .HasColumnName("prix");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("product", (string)null);
+                });
+
             modelBuilder.Entity("Demo.Domain.Entity.Recette", b =>
                 {
                     b.Property<Guid>("Id")

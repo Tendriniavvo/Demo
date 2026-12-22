@@ -1086,6 +1086,7 @@ public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, Cancellati
 #### Étape 4 — `Application` + `WebAPI` : Query, Handler et Endpoint
 
 1. **Query** (`src/Demo.Application/Plat/Queries/GetPlatTries/GetPlatTriesQuery.cs`) :
+
    ```csharp
    public class GetPlatTriesQuery : IRequest<List<PlatDto>>
    {
@@ -1093,6 +1094,7 @@ public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, Cancellati
    }
    ```
 2. **Handler** (`src/Demo.Application/Plat/Queries/GetPlatTries/GetPlatTriesQueryHndler.cs`) :
+
    ```csharp
    public class GetPlatTriesQueryHandler(
        IPlatRepository repository) : IRequestHandler<GetPlatTriesQuery, List<PlatDto>>
@@ -1105,6 +1107,7 @@ public async Task<List<Plat>> GetTriesAsync(TriParameters parametres, Cancellati
    }
    ```
 3. **Controller** (`src/Demo.WebAPI/Controllers/PlatsControllers.cs`) :
+
    ```csharp
    [HttpGet("tries")]
    public async Task<IActionResult> GetTries([FromQuery] TriParameters triParameters, CancellationToken ct)
