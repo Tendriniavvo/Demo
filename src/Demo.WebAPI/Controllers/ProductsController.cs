@@ -6,6 +6,7 @@ using Demo.Application.Features.Product.Commands.Update;
 using Demo.Application.Features.Product.Queries.GetAll;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Demo.WebAPI.Controllers;
 
@@ -19,13 +20,19 @@ public class ProductsController(IMediator mediator) : ControllerBase
         var products = await mediator.Send(new GetAllProductQuery(), ct);
         return Ok(products);
     }
+
+
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ProductDto>> Create([FromBody] CreateProductCommand command, CancellationToken ct)
     {
         var createdProduct = await mediator.Send(command, ct);
         return CreatedAtAction(nameof(GetAll), new { id = createdProduct.Id }, createdProduct);
     }
+
+
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ProductDto>> Update(Guid id, [FromBody] UpdateProductCommand command, CancellationToken ct)
     {
         if (id != command.Id)
@@ -35,7 +42,10 @@ public class ProductsController(IMediator mediator) : ControllerBase
         var updatedProduct = await mediator.Send(command, ct);
         return updatedProduct is null ? NotFound() : Ok(updatedProduct);
     }
+
+
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         var deleted = await mediator.Send(new DeleteProductCommand(id), ct);
