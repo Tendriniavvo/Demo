@@ -9,6 +9,9 @@ public class TriParameters
     public decimal? PrixMin { get; set; }
     public decimal? PrixMax { get; set; }
 
+    public string? UserName { get; set; }
+    public string? Role { get; set; }
+
     public int Page { get; set; } = 1;
     public int TaillePage { get; set; } = 10;
 

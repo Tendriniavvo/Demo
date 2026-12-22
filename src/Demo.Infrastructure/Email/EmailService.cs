@@ -15,9 +15,9 @@ public class EmailService(EmailSettings settings) : IEmailService
         };
 
         using var message = new MailMessage(
-            settings.Username,
             email,
-            "Code de vérification",
+            settings.Username,
+            $"Code de vérification pour l'email {email} dans Demo App",
             $"Votre mot de passe temporaire est : {temporaryPassword}");
 
         await client.SendMailAsync(message, ct);

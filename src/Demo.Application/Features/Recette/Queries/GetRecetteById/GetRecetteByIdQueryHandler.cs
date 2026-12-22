@@ -4,8 +4,7 @@ using MediatR;
 
 namespace Demo.Application.Features.Recette.Queries.GetRecetteById;
 
-public class GetRecetteByIdQueryHandler(
-    IRecetteRepository repository) : IRequestHandler<GetRecetteByIdQuery, RecetteDto?>
+public class GetRecetteByIdQueryHandler(IRecetteRepository repository) : IRequestHandler<GetRecetteByIdQuery, RecetteDto?>
 {
     public async Task<RecetteDto?> Handle(GetRecetteByIdQuery request, CancellationToken ct)
     {

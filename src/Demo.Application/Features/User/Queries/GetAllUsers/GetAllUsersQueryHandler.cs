@@ -8,7 +8,7 @@ public class GetAllUsersQueryHandler(IUserRepository repository)
 {
     public async Task<IReadOnlyList<UserDto>> Handle(GetAllUsersQuery request, CancellationToken ct)
     {
-        var users = await repository.GetAllAsync(ct);
+        var users = await repository.GetAllAsync(request.triParameters,ct);
 
         return users
             .Select(u => new UserDto(u.Id, u.Nom, u.Prenom, u.Email, u.Role))
