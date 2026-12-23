@@ -6,6 +6,7 @@ using Demo.Application.Features.User.Queries.GetAll;
 using Demo.Application.Features.User.Queries.GetById;
 using Demo.Application.Features.User.RegisterUser;
 using Demo.Application.Features.User.ResetPassword;
+using Demo.WebAPI.Common;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,65 +17,70 @@ namespace Demo.WebAPI.Controllers;
 public class UsersController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<UserResponse>>> GetAll([FromQuery] TriParameters triParameters,CancellationToken ct)
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<UserResponse>>>> GetAll([FromQuery] TriParameters triParameters, CancellationToken ct)
     {
         var users = await mediator.Send(new GetAllUsersQuery { triParameters = triParameters }, ct);
-        return Ok(users);
+        return Ok(ApiResponse.Ok(users));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<UserResponse>> GetById(Guid id, CancellationToken ct)
+    public async Task<ActionResult<ApiResponse<UserResponse>>> GetById(Guid id, CancellationToken ct)
     {
         var user = await mediator.Send(new GetUserByIdQuery(id), ct);
-        return user is null ? NotFound() : Ok(user);
+        return user is null
+            ? NotFound(ApiResponse.Fail<UserResponse>("Utilisateur introuvable."))
+            : Ok(ApiResponse.Ok(user));
     }
 
     [HttpPost("register")]
-    public async Task<ActionResult<object>> Register([FromBody] RegisterUserCommand command, CancellationToken ct)
+    public async Task<ActionResult<ApiResponse<Guid>>> Register([FromBody] RegisterUserCommand command, CancellationToken ct)
     {
         try
         {
             var userId = await mediator.Send(command, ct);
-            return Created(string.Empty, new { Id = userId });
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = userId },
+                ApiResponse.Ok(userId, "Utilisateur créé avec succès."));
         }
         catch (InvalidOperationException ex)
         {
-            return Conflict(new { Message = ex.Message });
+            return Conflict(ApiResponse.Fail<Guid>(ex.Message));
         }
     }
 
     [HttpPost("login")]
-    public async Task<ActionResult<AuthenticateUserResponse>> Login([FromBody] AuthenticateUserCommand command, CancellationToken ct)
+    public async Task<ActionResult<ApiResponse<AuthenticateUserResponse>>> Login([FromBody] AuthenticateUserCommand command, CancellationToken ct)
     {
         try
         {
             var result = await mediator.Send(command, ct);
-            return Ok(result);
+            return Ok(ApiResponse.Ok(result, "Connexion réussie."));
         }
         catch (UnauthorizedAccessException ex)
         {
-            return Unauthorized(new { Message = ex.Message });
+            return Unauthorized(ApiResponse.Fail<AuthenticateUserResponse>(ex.Message));
         }
     }
 
     [HttpPost("forgot-password")]
-    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordCommand command, CancellationToken ct)
+    public async Task<ActionResult<ApiResponse<object>>> ForgotPassword([FromBody] ForgotPasswordCommand command, CancellationToken ct)
     {
         await mediator.Send(command, ct);
-        return Ok(new { Message = "Si cet email existe, un mot de passe temporaire a été envoyé." });
+        return Ok(ApiResponse.Ok("Si cet email existe, un mot de passe temporaire a été envoyé."));
     }
 
     [HttpPost("reset-password")]
-    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordCommand command, CancellationToken ct)
+    public async Task<ActionResult<ApiResponse<object>>> ResetPassword([FromBody] ResetPasswordCommand command, CancellationToken ct)
     {
         try
         {
             await mediator.Send(command, ct);
-            return Ok(new { Message = "Mot de passe réinitialisé avec succès." });
+            return Ok(ApiResponse.Ok("Mot de passe réinitialisé avec succès."));
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new { Message = ex.Message });
+            return BadRequest(ApiResponse.Fail(ex.Message));
         }
     }
 }
