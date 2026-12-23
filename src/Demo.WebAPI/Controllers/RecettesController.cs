@@ -1,10 +1,8 @@
-using Demo.Application.Features.Recette;
 using Demo.Application.Features.Recette.Commands.Create;
 using Demo.Application.Features.Recette.Commands.Delete;
 using Demo.Application.Features.Recette.Commands.Update;
 using Demo.Application.Features.Recette.Queries.GetAll;
 using Demo.Application.Features.Recette.Queries.GetById;
-using Demo.WebAPI.Common;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,46 +13,46 @@ namespace Demo.WebAPI.Controllers;
 public class RecettesController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<ApiResponse<IReadOnlyList<RecetteResponse>>>> GetAll(CancellationToken ct)
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
         var result = await mediator.Send(new GetAllRecetteQuery(), ct);
-        return Ok(ApiResponse.Ok(result));
+        return Ok(new { success = true, data = result });
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<RecetteResponse>>> GetById(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
         var result = await mediator.Send(new GetRecetteByIdQuery(id), ct);
         return result is null
-            ? NotFound(ApiResponse.Fail<RecetteResponse>("Recette introuvable."))
-            : Ok(ApiResponse.Ok(result));
+            ? NotFound(new { success = false, message = "Recette introuvable." })
+            : Ok(new { success = true, data = result });
     }
 
     [HttpPost]
-    public async Task<ActionResult<ApiResponse<RecetteResponse>>> Create([FromBody] CreateRecetteCommand recette, CancellationToken ct)
+    public async Task<IActionResult> Create([FromBody] CreateRecetteCommand recette, CancellationToken ct)
     {
         var created = await mediator.Send(recette, ct);
         return CreatedAtAction(
             nameof(GetById),
             new { id = created.Id },
-            ApiResponse.Ok(created, "Recette créée avec succès."));
+            new { success = true, message = "Recette créée avec succès.", data = created });
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<RecetteResponse>>> Update(Guid id, [FromBody] UpdateRecetteRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateRecetteRequest request, CancellationToken ct)
     {
         var updated = await mediator.Send(new UpdateRecetteCommand(id, request.PlatId, request.IngredientId, request.Instruction), ct);
         return updated is null
-            ? NotFound(ApiResponse.Fail<RecetteResponse>("Recette introuvable."))
-            : Ok(ApiResponse.Ok(updated, "Recette mise à jour avec succès."));
+            ? NotFound(new { success = false, message = "Recette introuvable." })
+            : Ok(new { success = true, message = "Recette mise à jour avec succès.", data = updated });
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         var deleted = await mediator.Send(new DeleteRecetteCommand(id), ct);
         return deleted
-            ? Ok(ApiResponse.Ok("Recette supprimée avec succès."))
-            : NotFound(ApiResponse.Fail("Recette introuvable."));
+            ? Ok(new { success = true, message = "Recette supprimée avec succès." })
+            : NotFound(new { success = false, message = "Recette introuvable." });
     }
 }

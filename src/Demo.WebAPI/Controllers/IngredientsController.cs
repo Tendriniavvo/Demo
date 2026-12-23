@@ -1,10 +1,8 @@
-using Demo.Application.Features.Ingredient;
 using Demo.Application.Features.Ingredient.Commands.Create;
 using Demo.Application.Features.Ingredient.Commands.Delete;
 using Demo.Application.Features.Ingredient.Commands.Update;
 using Demo.Application.Features.Ingredient.Queries.GetAll;
 using Demo.Application.Features.Ingredient.Queries.GetById;
-using Demo.WebAPI.Common;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,46 +13,46 @@ namespace Demo.WebAPI.Controllers;
 public class IngredientsController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<ApiResponse<IReadOnlyList<IngredientResponse>>>> GetAll(CancellationToken ct)
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
         var result = await mediator.Send(new GetAllIngredientsQuery(), ct);
-        return Ok(ApiResponse.Ok(result));
+        return Ok(new { success = true, data = result });
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<IngredientResponse>>> GetById(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
         var result = await mediator.Send(new GetIngredientByIdQuery(id), ct);
         return result is null
-            ? NotFound(ApiResponse.Fail<IngredientResponse>("Ingrédient introuvable."))
-            : Ok(ApiResponse.Ok(result));
+            ? NotFound(new { success = false, message = "Ingrédient introuvable." })
+            : Ok(new { success = true, data = result });
     }
 
     [HttpPost]
-    public async Task<ActionResult<ApiResponse<IngredientResponse>>> Create([FromBody] CreateIngredientCommand command, CancellationToken ct)
+    public async Task<IActionResult> Create([FromBody] CreateIngredientCommand command, CancellationToken ct)
     {
         var created = await mediator.Send(command, ct);
         return CreatedAtAction(
             nameof(GetById),
             new { id = created.Id },
-            ApiResponse.Ok(created, "Ingrédient créé avec succès."));
+            new { success = true, message = "Ingrédient créé avec succès.", data = created });
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<IngredientResponse>>> Update(Guid id, [FromBody] UpdateIngredientRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateIngredientRequest request, CancellationToken ct)
     {
         var updated = await mediator.Send(new UpdateIngredientCommand(id, request.Nom, request.Prix, request.Type), ct);
         return updated is null
-            ? NotFound(ApiResponse.Fail<IngredientResponse>("Ingrédient introuvable."))
-            : Ok(ApiResponse.Ok(updated, "Ingrédient mis à jour avec succès."));
+            ? NotFound(new { success = false, message = "Ingrédient introuvable." })
+            : Ok(new { success = true, message = "Ingrédient mis à jour avec succès.", data = updated });
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         var deleted = await mediator.Send(new DeleteIngredientCommand(id), ct);
         return deleted
-            ? Ok(ApiResponse.Ok("Ingrédient supprimé avec succès."))
-            : NotFound(ApiResponse.Fail("Ingrédient introuvable."));
+            ? Ok(new { success = true, message = "Ingrédient supprimé avec succès." })
+            : NotFound(new { success = false, message = "Ingrédient introuvable." });
     }
 }
