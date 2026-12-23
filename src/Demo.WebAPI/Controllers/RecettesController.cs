@@ -58,5 +58,3 @@ public class RecettesController(IMediator mediator) : ControllerBase
             : NotFound(ApiResponse.Fail("Recette introuvable."));
     }
 }
-
-public record UpdateRecetteRequest(Guid PlatId, Guid IngredientId, string Instruction);

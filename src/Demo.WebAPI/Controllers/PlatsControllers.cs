@@ -67,5 +67,3 @@ public class PlatsController(IMediator mediator) : ControllerBase
         return Ok(ApiResponse.Ok(result));
     }
 }
-
-public record UpdatePlatRequest(string Nom, double Prix, string Info);

@@ -58,5 +58,3 @@ public class IngredientsController(IMediator mediator) : ControllerBase
             : NotFound(ApiResponse.Fail("Ingrédient introuvable."));
     }
 }
-
-public record UpdateIngredientRequest(string Nom, double Prix, string Type);
