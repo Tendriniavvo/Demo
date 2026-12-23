@@ -15,7 +15,7 @@ namespace Demo.WebAPI.Controllers;
 public class ProductsController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<ProductDto>>> GetAll( CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<ProductResponse>>> GetAll( CancellationToken ct)
     {
         var products = await mediator.Send(new GetAllProductQuery(), ct);
         return Ok(products);
@@ -24,7 +24,7 @@ public class ProductsController(IMediator mediator) : ControllerBase
 
     [HttpPost]
     [Authorize(Roles = "Admin")]
-    public async Task<ActionResult<ProductDto>> Create([FromBody] CreateProductCommand command, CancellationToken ct)
+    public async Task<ActionResult<ProductResponse>> Create([FromBody] CreateProductCommand command, CancellationToken ct)
     {
         var createdProduct = await mediator.Send(command, ct);
         return CreatedAtAction(nameof(GetAll), new { id = createdProduct.Id }, createdProduct);
@@ -33,7 +33,7 @@ public class ProductsController(IMediator mediator) : ControllerBase
 
     [HttpPut("{id:guid}")]
     [Authorize(Roles = "Admin")]
-    public async Task<ActionResult<ProductDto>> Update(Guid id, [FromBody] UpdateProductCommand command, CancellationToken ct)
+    public async Task<ActionResult<ProductResponse>> Update(Guid id, [FromBody] UpdateProductCommand command, CancellationToken ct)
     {
         if (id != command.Id)
         {

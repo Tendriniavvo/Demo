@@ -2,8 +2,8 @@ using Demo.Application.Features.User;
 using Demo.Domain.Common;
 using Demo.Application.Features.User.AuthenticateUser;
 using Demo.Application.Features.User.ForgotPassword;
-using Demo.Application.Features.User.Queries.GetAllUsers;
-using Demo.Application.Features.User.Queries.GetUserById;
+using Demo.Application.Features.User.Queries.GetAll;
+using Demo.Application.Features.User.Queries.GetById;
 using Demo.Application.Features.User.RegisterUser;
 using Demo.Application.Features.User.ResetPassword;
 using MediatR;
@@ -16,14 +16,14 @@ namespace Demo.WebAPI.Controllers;
 public class UsersController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<UserDto>>> GetAll([FromQuery] TriParameters triParameters,CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<UserResponse>>> GetAll([FromQuery] TriParameters triParameters,CancellationToken ct)
     {
         var users = await mediator.Send(new GetAllUsersQuery { triParameters = triParameters }, ct);
         return Ok(users);
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<UserDto>> GetById(Guid id, CancellationToken ct)
+    public async Task<ActionResult<UserResponse>> GetById(Guid id, CancellationToken ct)
     {
         var user = await mediator.Send(new GetUserByIdQuery(id), ct);
         return user is null ? NotFound() : Ok(user);
@@ -44,7 +44,7 @@ public class UsersController(IMediator mediator) : ControllerBase
     }
 
     [HttpPost("login")]
-    public async Task<ActionResult<AuthenticateUserDto>> Login([FromBody] AuthenticateUserCommand command, CancellationToken ct)
+    public async Task<ActionResult<AuthenticateUserResponse>> Login([FromBody] AuthenticateUserCommand command, CancellationToken ct)
     {
         try
         {

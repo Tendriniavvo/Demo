@@ -4,9 +4,9 @@ using MediatR;
 
 namespace Demo.Application.Features.Product.Commands.Update;
 
-public class UpdateProductCommandHandler(IProductRepository _repository , IUnitOfWork uow) : IRequestHandler<UpdateProductCommand, ProductDto>
+public class UpdateProductCommandHandler(IProductRepository _repository , IUnitOfWork uow) : IRequestHandler<UpdateProductCommand, ProductResponse>
 {
-    public async Task<ProductDto> Handle(UpdateProductCommand request, CancellationToken ct)
+    public async Task<ProductResponse> Handle(UpdateProductCommand request, CancellationToken ct)
     {
         var product = await _repository.GetByIdAsync(request.Id, ct);
         if (product is null)
@@ -16,6 +16,6 @@ public class UpdateProductCommandHandler(IProductRepository _repository , IUnitO
         product.Update(request.Nom, request.Description, request.Prix);
         await _repository.UpdateAsync(product, ct);
         await uow.SaveChangesAsync(ct);
-        return new ProductDto(product.Id, product.Nom, product.Description, product.Prix);
+        return new ProductResponse(product.Id, product.Nom, product.Description, product.Prix);
     }
 }
