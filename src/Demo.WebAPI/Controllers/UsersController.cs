@@ -33,32 +33,18 @@ public class UsersController(IMediator mediator) : ControllerBase
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterUserCommand command, CancellationToken ct)
     {
-        try
-        {
-            var userId = await mediator.Send(command, ct);
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = userId },
-                new { success = true, message = "Utilisateur créé avec succès.", data = userId });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { success = false, message = ex.Message });
-        }
+        var userId = await mediator.Send(command, ct);
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = userId },
+            new { success = true, message = "Utilisateur créé avec succès.", data = userId });
     }
 
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] AuthenticateUserCommand command, CancellationToken ct)
     {
-        try
-        {
-            var result = await mediator.Send(command, ct);
-            return Ok(new { success = true, message = "Connexion réussie.", data = result });
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Unauthorized(new { success = false, message = ex.Message });
-        }
+        var result = await mediator.Send(command, ct);
+        return Ok(new { success = true, message = "Connexion réussie.", data = result });
     }
 
     [HttpPost("forgot-password")]
