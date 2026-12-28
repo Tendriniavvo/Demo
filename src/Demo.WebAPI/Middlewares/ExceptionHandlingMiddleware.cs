@@ -4,7 +4,7 @@ namespace Demo.WebAPI.Middlewares
 {
     public class ExceptionHandlingMiddleware( RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
     {
-        public async Task InvokeAsync(HttpContext context)
+        public async Task InvokeAsync(HttpContext context)//context est la requete et aussi la reponse 
         {
             try
             {
