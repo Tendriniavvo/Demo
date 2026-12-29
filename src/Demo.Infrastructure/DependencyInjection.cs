@@ -25,7 +25,7 @@ public static class DependencyInjection
         {
             Secret = jwtSection["Secret"]
                 ?? throw new InvalidOperationException("Configuration 'JwtSettings:Secret' not found."),
-            Issuer = jwtSection["Issuer"] ?? string.Empty,
+            Issuer = jwtSection["Issuer"] ?? string.Empty, 
             Audience = jwtSection["Audience"] ?? string.Empty,
             ExpirationInMinutes = int.TryParse(jwtSection["ExpirationInMinutes"], out var exp) ? exp : 60
         };
