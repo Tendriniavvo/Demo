@@ -135,3 +135,109 @@ connection.start()
 | `Failed to fetch` sur `negotiate`                      | Page ouverte en `file:///...` au lieu de `http://localhost:5112/index.html`, API arrêtée, ou redirection HTTP→HTTPS (`UseHttpsRedirection`) | Ouvrir `http://localhost:5112/index.html` (ou `https://localhost:7095/index.html` selon le profil de lancement). |
 | `Connecté ✅` mais rien ne s'affiche après un `POST` | Nom d'événement différent entre `SendAsync` et `connection.on`                                                                                | Vérifier que les deux utilisent exactement `"ReceiveNotification"`.                                               |
 | `signalR is not defined`                                 | Le script CDN n'a pas pu être chargé                                                                                                               | Vérifier la connexion internet ou télécharger `signalr.min.js` en local dans `wwwroot/`.                      |
+
+---
+
+## 5. Correspondance `app.MapHub(...)` ↔ `.withUrl(...)`
+
+| Ligne | Rôle | Analogie |
+| :--- | :--- | :--- |
+| **`app.MapHub<NotificationHub>("/hubs/notifications");`** *(serveur, `Program.cs`)* | **Crée l'adresse** `/hubs/notifications` sur l'API et y branche `NotificationHub`. | Le serveur **choisit son numéro de téléphone**. |
+| **`.withUrl("/hubs/notifications")`** *(client, `index.html`)* | **Indique au navigateur** à quelle adresse se connecter pour parler à ce Hub. | Le client **compose ce numéro** pour appeler. |
+
+Au moment de `connection.start()` :
+1. Le navigateur lit `.withUrl("/hubs/notifications")` → construit `http://localhost:5112/hubs/notifications`.
+2. Il appelle `POST http://localhost:5112/hubs/notifications/negotiate`.
+3. ASP.NET Core reconnaît `/hubs/notifications` grâce à `app.MapHub<NotificationHub>(...)` et ouvre la connexion WebSocket vers `NotificationHub`.
+
+> **Règle :** les deux chemins doivent être **strictement identiques**, sinon le navigateur reçoit une **`404 Not Found`**.
+
+---
+
+## 6. C'est quoi un `Hub` ?
+
+Un **Hub** (littéralement *« centre »* ou *« point de rencontre »*) est la **classe centrale de SignalR** à laquelle tous les clients temps réel se connectent.
+
+Imagine une **salle de réunion** appelée `NotificationHub` :
+- Chaque onglet navigateur qui ouvre `index.html` **entre dans la salle** et y reste connecté.
+- Quand l'API appelle `hubContext.Clients.All.SendAsync(...)`, elle **annonce le message à toutes les personnes présentes dans cette salle**.
+
+| | `Controller` (HTTP) | `Hub` (SignalR / WebSocket) |
+| :--- | :--- | :--- |
+| **Fonctionnement** | Le client demande → le serveur répond → **fini** | La connexion **reste ouverte** en permanence |
+| **Qui parle en premier ?** | Toujours le client | **Le serveur peut pousser** un message à tout moment |
+| **Adresse** | `/api/Ingredients` | `/hubs/notifications` |
+
+**Pourquoi `NotificationHub` est vide dans ce projet ?**
+```csharp
+public class NotificationHub : Hub { }
+```
+Parce qu'ici, `index.html` ne fait **que recevoir** des notifications (sens serveur → client). On n'ajoute des méthodes dans le Hub que lorsque le **front** doit appeler le serveur en temps réel.
+
+---
+
+## 7. C'est quoi `IHubContext<NotificationHub>` ?
+
+`IHubContext<NotificationHub>` est la **télécommande** fournie par SignalR (grâce à `builder.Services.AddSignalR();`) pour **envoyer des messages aux clients connectés à `NotificationHub` depuis l'extérieur du Hub** (par exemple depuis `NotificationService.cs`, un `Controller` ou un `Handler`).
+
+- **Pourquoi ne pas faire `new NotificationHub()` ?**
+  SignalR gère lui-même les connexions WebSocket actives et le cycle de vie du Hub. Un `new NotificationHub()` créé à la main ne connaîtrait **aucun client connecté**.
+- **`<NotificationHub>`** indique **quel Hub** cibler (utile si l'API a plusieurs Hubs, ex. `NotificationHub` et `ChatHub`).
+- Méthodes principales :
+  - `hubContext.Clients.All.SendAsync(...)` → à **tous** les clients connectés
+  - `hubContext.Clients.Group("Admins").SendAsync(...)` → à un **groupe** précis
+  - `hubContext.Clients.User(userId).SendAsync(...)` → à **un utilisateur** précis
+
+---
+
+## 8. Pourquoi `NotificationService` est dans `Demo.WebAPI` (et pas `Demo.Infrastructure`) ?
+
+| Service | De quoi il dépend | Couche |
+| :--- | :--- | :--- |
+| `IngredientRepository`, `PlatRepository`, `UnitOfWork` | **PostgreSQL / EF Core** | **`Demo.Infrastructure`** |
+| `EmailService` | **SMTP (MailKit)** | **`Demo.Infrastructure`** |
+| `PasswordHasher`, `JwtTokenGenerator`, `AuthService` | **Cryptographie (BCrypt / JWT)** | **`Demo.Infrastructure`** |
+| `Controllers`, `Middlewares`, `NotificationHub`, **`NotificationService`** | **ASP.NET Core (HTTP / WebSockets / `IHubContext`)** | **`Demo.WebAPI`** |
+
+**Règle simple :**
+- Service qui parle à l'extérieur **sans serveur web** (BDD, SMTP, fichiers, API tierce, crypto) → **`Demo.Infrastructure`**.
+- Service lié à **ASP.NET Core / au réseau** (`HttpContext`, `Controller`, `Middleware`, `Hub` SignalR) → **`Demo.WebAPI`**.
+
+Côté métier, **`CreateIngredientCommandHandler`** ne connaît que l'interface `INotificationService` (`Demo.Domain.Interface`) — il ne dépend ni d'`Infrastructure` ni de `WebAPI`.
+
+---
+
+## 9. Cas d'un chat (quand le message vient du front)
+
+Si le **front doit envoyer** des messages au serveur via SignalR, on ajoute des **méthodes publiques** dans le `Hub`.
+
+**Côté serveur (`ChatHub.cs`) :**
+```csharp
+using Microsoft.AspNetCore.SignalR;
+
+public class ChatHub : Hub
+{
+    // Méthode appelée par le front via connection.invoke("SendMessage", ...)
+    public async Task SendMessage(string user, string message)
+    {
+        // Ici on est DANS le Hub : on a déjà accès à Clients (pas besoin de IHubContext)
+        await Clients.All.SendAsync("ReceiveMessage", user, message);
+    }
+}
+```
+
+**Côté front (JavaScript) :**
+```javascript
+// 1. Écouter les messages venant du serveur (serveur -> front)
+connection.on("ReceiveMessage", (user, message) => {
+    console.log(`${user} : ${message}`);
+});
+
+// 2. Envoyer un message au serveur (front -> serveur)
+await connection.invoke("SendMessage", "Tendry", "Bonjour tout le monde !");
+```
+
+**À retenir :**
+- **`connection.invoke("SendMessage", ...)`** = le **front appelle** une méthode C# du Hub.
+- **`Clients.All.SendAsync("ReceiveMessage", ...)`** ↔ **`connection.on("ReceiveMessage", ...)`** = le **serveur renvoie** le message aux clients connectés.
+- Pour sauvegarder les messages en PostgreSQL dans une architecture CQRS, on peut injecter `IMediator` dans `ChatHub` et appeler `await mediator.Send(new SaveMessageCommand(...))` avant de diffuser.

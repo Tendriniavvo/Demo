@@ -9,25 +9,30 @@
     <p>Statut : <strong id="status">Connexion...</strong></p>
     <ul id="messages"></ul>
 
+
+    <p style="margin-top: 24px;">
+        <a href="/chat.html">Messages</a>
+    </p>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
     <script>
-        const statusEl = document.getElementById("status");
-        const listEl = document.getElementById("messages");
+                const statusEl = document.getElementById("status");
+                const listEl = document.getElementById("messages");
 
-        const connection = new signalR.HubConnectionBuilder()
-            .withUrl("/hubs/notifications")
-            .withAutomaticReconnect()
-            .build();
+                const connection = new signalR.HubConnectionBuilder()
+                    .withUrl("/hubs/notifications")
+                    .withAutomaticReconnect()
+                    .build();
 
-        connection.on("ReceiveNotification", (message) => {
-            const li = document.createElement("li");
-            li.textContent = message;
-            listEl.prepend(li);
-        });
+                connection.on("ReceiveNotification", (message) => {
+                    const li = document.createElement("li");
+                    li.textContent = message;
+                    listEl.prepend(li);
+                });
 
-        connection.start()
-            .then(() => statusEl.textContent = "Connecté ✅")
-            .catch(err => statusEl.textContent = "Erreur : " + err);
+                connection.start()
+                    .then(() => statusEl.textContent = "Connecté ✅")
+                    .catch(err => statusEl.textContent = "Erreur : " + err);
     </script>
 </body>
 </html>
